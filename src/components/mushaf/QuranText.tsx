@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import type { VerseHifzEntry } from '../../types/hifz';
 import type {
   BookmarkItem,
   MushafPageData,
@@ -17,6 +18,7 @@ interface QuranTextProps {
   activeWordPosition: number | null;
   selectedVerseKey: string | null;
   bookmarks: BookmarkItem[];
+  hifzVersesMap?: Record<string, VerseHifzEntry>;
   onSelectVerse: (verse: QuranVerse) => void;
 }
 
@@ -67,6 +69,7 @@ export function QuranText({
   activeWordPosition,
   selectedVerseKey,
   bookmarks,
+  hifzVersesMap,
   onSelectVerse,
 }: QuranTextProps) {
   const isIlluminatedOpening = pageData.pageNumber <= 2;
@@ -93,6 +96,7 @@ export function QuranText({
                   }
                   isSelected={selectedVerseKey === verse.verse_key}
                   isBookmarked={bookmarkedKeys.has(verse.verse_key)}
+                  hifzStatus={hifzVersesMap?.[verse.verse_key]?.status}
                   arabicFontSize={settings.arabicFontSize}
                   lineHeightScale={settings.lineHeightScale}
                   onSelectVerse={onSelectVerse}
@@ -146,6 +150,7 @@ export function QuranText({
                   }
                   isSelected={selectedVerseKey === verse.verse_key}
                   isBookmarked={bookmarkedKeys.has(verse.verse_key)}
+                  hifzStatus={hifzVersesMap?.[verse.verse_key]?.status}
                   arabicFontSize={settings.arabicFontSize}
                   lineHeightScale={settings.lineHeightScale}
                   onSelectVerse={onSelectVerse}

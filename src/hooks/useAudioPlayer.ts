@@ -47,9 +47,15 @@ function readSavedHifz(): SavedHifzProgress | null {
 
 interface UseAudioPlayerArgs {
   onVersePageRequest?: (pageNumber: number, verseKey: string) => void;
+  onVerseRepetitionCompleted?: (surahId: number, verseNumber: number) => void;
+  onHifzSessionCompleted?: () => void;
 }
 
-export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
+export function useAudioPlayer({
+  onVersePageRequest,
+  onVerseRepetitionCompleted,
+  onHifzSessionCompleted,
+}: UseAudioPlayerArgs) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [reciters, setReciters] = useState<ReciterInfo[]>([]);
@@ -63,6 +69,7 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
   const [lockedVerseKey, setLockedVerseKey] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasActiveTrack, setHasActiveTrack] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -131,6 +138,10 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
   syncVerseKeyRef.current = sync.activeVerseKey;
   const onVersePageRequestRef = useRef(onVersePageRequest);
   onVersePageRequestRef.current = onVersePageRequest;
+  const onVerseRepetitionCompletedRef = useRef(onVerseRepetitionCompleted);
+  onVerseRepetitionCompletedRef.current = onVerseRepetitionCompleted;
+  const onHifzSessionCompletedRef = useRef(onHifzSessionCompleted);
+  onHifzSessionCompletedRef.current = onHifzSessionCompleted;
   const lastNotifiedVerseRef = useRef<string | null>(null);
 
   const loadRequestIdRef = useRef(0);
@@ -275,6 +286,7 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
             audio.currentTime = startSec;
             audio.playbackRate = playbackRateRef.current;
             isHandlingVerseEndRef.current = false;
+            setHasActiveTrack(true);
             if (autoPlay) {
               void audio.play().catch(() => {
                 setIsPlaying(false);
@@ -314,6 +326,7 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
           audio.load();
           audio.playbackRate = playbackRateRef.current;
           isHandlingVerseEndRef.current = false;
+          setHasActiveTrack(true);
           if (autoPlay) {
             void audio.play().catch(() => {
               setIsPlaying(false);
@@ -426,6 +439,9 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
         return;
       }
 
+      // Record genuine completed repetition (strictly separate from memorization mastery)
+      onVerseRepetitionCompletedRef.current?.(surahId, finishedVerseNumber);
+
       const limit = cfg.repeatCount; // 0 = unlimited
       const currentRep = session.currentRepetition;
       const pauseSec = cfg.pauseSeconds;
@@ -497,6 +513,7 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
           status: 'completed',
           pauseRemainingSec: 0,
         }));
+        onHifzSessionCompletedRef.current?.();
         isHandlingVerseEndRef.current = false;
         return;
       }
@@ -1092,6 +1109,7 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
     }
     setCurrentTime(0);
     setIsPlaying(false);
+    setHasActiveTrack(false);
     setPerVerseActiveKey(null);
     lastNotifiedVerseRef.current = null;
     setHifzSession((prev) => ({
@@ -1256,6 +1274,7 @@ export function useAudioPlayer({ onVersePageRequest }: UseAudioPlayerArgs) {
     activeSurahId,
     chapterVersesCount: chapterVersesMeta.length,
     isPlaying,
+    hasActiveTrack,
     isBuffering,
     audioError,
     currentTime,

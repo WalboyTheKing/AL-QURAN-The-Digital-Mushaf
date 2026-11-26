@@ -97,3 +97,10 @@ export interface LastReadPosition {
   verseKey?: string;
   updatedAt: number;
 }
+
+export interface SearchVerseResult {
+  verseKey: string;
+  textUthmani: string;
+  translationText?: string;
+}
+

@@ -1,4 +1,5 @@
 import { Bookmark, RefreshCw } from 'lucide-react';
+import type { VerseHifzEntry } from '../../types/hifz';
 import type {
   BookmarkItem,
   MushafPageData,
@@ -21,6 +22,7 @@ interface MushafPageProps {
   activeWordPosition: number | null;
   selectedVerseKey: string | null;
   bookmarks: BookmarkItem[];
+  hifzVersesMap?: Record<string, VerseHifzEntry>;
   canTurnNext?: boolean;
   canTurnPrev?: boolean;
   isFlipping?: boolean;
@@ -43,6 +45,7 @@ export function MushafPage({
   activeWordPosition,
   selectedVerseKey,
   bookmarks,
+  hifzVersesMap,
   canTurnNext = false,
   canTurnPrev = false,
   isFlipping = false,
@@ -138,6 +141,7 @@ export function MushafPage({
               activeWordPosition={activeWordPosition}
               selectedVerseKey={selectedVerseKey}
               bookmarks={bookmarks}
+              hifzVersesMap={hifzVersesMap}
               onSelectVerse={onSelectVerse}
             />
           ) : isLoading ? (

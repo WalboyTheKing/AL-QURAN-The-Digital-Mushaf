@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BookOpenCheck,
+  Check,
   ChevronDown,
   ChevronUp,
   Loader2,
@@ -15,6 +16,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type { VerseHifzEntry, VerseMemorizationStatus } from '../../types/hifz';
 import type {
   AfterVerseRepeatAction,
   HifzConfig,
@@ -87,6 +89,12 @@ interface QuranAudioPlayerProps {
   onStartHifz: () => void;
   onOpenHifzPanel: () => void;
   onToggleContinuousPlay: () => void;
+  hifzVersesMap?: Record<string, VerseHifzEntry>;
+  onSetVerseHifzStatus?: (
+    surahId: number,
+    verseNumber: number,
+    status: VerseMemorizationStatus | 'none',
+  ) => void;
 }
 
 export function QuranAudioPlayer({
@@ -129,6 +137,8 @@ export function QuranAudioPlayer({
   onStartHifz,
   onOpenHifzPanel,
   onToggleContinuousPlay,
+  hifzVersesMap,
+  onSetVerseHifzStatus,
 }: QuranAudioPlayerProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [repeatPopoverOpen, setRepeatPopoverOpen] = useState(false);
@@ -255,6 +265,62 @@ export function QuranAudioPlayer({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {onSetVerseHifzStatus && (() => {
+                const key = `${hifzSession.surahId}:${hifzSession.currentVerseNumber}`;
+                const status = hifzVersesMap?.[key]?.status;
+                const isMastered = status === 'mastered';
+                const isToReview = status === 'to_review';
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSetVerseHifzStatus(
+                          hifzSession.surahId,
+                          hifzSession.currentVerseNumber,
+                          isMastered ? 'in_progress' : 'mastered',
+                        )
+                      }
+                      title={
+                        isMastered
+                          ? 'Retirer Maîtrisé'
+                          : 'Marquer ce verset comme maîtrisé'
+                      }
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-medium cursor-pointer ${
+                        isMastered
+                          ? 'border-[var(--mushaf-emerald)] bg-[var(--mushaf-paper)] text-[var(--mushaf-emerald)]'
+                          : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper)]'
+                      }`}
+                    >
+                      <Check className="w-3 h-3" />
+                      <span className="hidden sm:inline">
+                        {isMastered ? 'Maîtrisé' : 'Maîtriser'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSetVerseHifzStatus(
+                          hifzSession.surahId,
+                          hifzSession.currentVerseNumber,
+                          isToReview ? 'in_progress' : 'to_review',
+                        )
+                      }
+                      title={
+                        isToReview ? 'Retirer de À réviser' : 'Marquer à réviser'
+                      }
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-medium cursor-pointer ${
+                        isToReview
+                          ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)] hover:bg-[var(--mushaf-paper)]'
+                      }`}
+                    >
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      <span className="hidden md:inline">À réviser</span>
+                    </button>
+                  </>
+                );
+              })()}
               <button
                 type="button"
                 onClick={onRestartCurrentVerse}

@@ -17,6 +17,7 @@ import { MushafCover } from './components/mushaf/MushafCover';
 import { NavigationDrawer } from './components/navigation/NavigationDrawer';
 import { ReadingSettings } from './components/settings/ReadingSettings';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
+import { useHifzProgress } from './hooks/useHifzProgress';
 import { useQuran } from './hooks/useQuran';
 import type { QuranVerse } from './types/quran';
 import {
@@ -38,6 +39,7 @@ export default function App() {
     pageError,
     bookmarks,
     lastRead,
+    recentReads,
     settings,
     goToPage,
     goToSurah,
@@ -46,6 +48,7 @@ export default function App() {
     goToRub,
     goToVerse,
     ensurePageLoaded,
+    recordRecentRead,
     togglePageBookmark,
     removeBookmark,
     updateSettings,
@@ -60,6 +63,7 @@ export default function App() {
   const [hifzPanelOpen, setHifzPanelOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [quickPageInput, setQuickPageInput] = useState(String(currentPage));
+  const [requestedVerseKey, setRequestedVerseKey] = useState<string | null>(null);
   const [pendingPlayVerse, setPendingPlayVerse] = useState<{
     surahId: number;
     verseNumber: number;
@@ -98,8 +102,18 @@ export default function App() {
     [isBookOpen, currentPage, isSpreadMode, goToPage],
   );
 
+  const hifzProgress = useHifzProgress(surahs);
+
+  useEffect(() => {
+    if (hifzPanelOpen) {
+      hifzProgress.refreshOfflinePagesCount();
+    }
+  }, [hifzPanelOpen, hifzProgress.refreshOfflinePagesCount]);
+
   const audio = useAudioPlayer({
     onVersePageRequest: handleAudioVersePageRequest,
+    onVerseRepetitionCompleted: hifzProgress.recordPracticeRepetition,
+    onHifzSessionCompleted: hifzProgress.recordSessionCompleted,
   });
 
   const handleOpenBookAt = useCallback(
@@ -125,6 +139,47 @@ export default function App() {
     setIsOpeningCover(false);
     setOpeningTargetPage(null);
     setJustOpened(false);
+  }, []);
+
+  const handleNavigateToVerse = useCallback(
+    async (surahId: number, verseNumber: number) => {
+      setRequestedVerseKey(`${surahId}:${verseNumber}`);
+      if (!isBookOpen) setIsBookOpen(true);
+      await goToVerse(surahId, verseNumber);
+    },
+    [isBookOpen, goToVerse],
+  );
+
+  const handleSelectedVerseChange = useCallback(
+    (verse: QuranVerse | null) => {
+      if (!verse) {
+        setPendingPlayVerse(null);
+        return;
+      }
+      const parsed = parseVerseKey(verse.verse_key);
+      recordRecentRead(verse.page_number, verse.verse_key, parsed.surahId);
+
+      // Preserve exact paused position if clicking the already-paused active verse
+      if (
+        audio.hasActiveTrack &&
+        !audio.isPlaying &&
+        audio.sync.activeVerseKey === verse.verse_key
+      ) {
+        setPendingPlayVerse(null);
+        return;
+      }
+
+      setPendingPlayVerse({
+        surahId: parsed.surahId,
+        verseNumber: parsed.verseNumber,
+        verseKey: verse.verse_key,
+      });
+    },
+    [audio.hasActiveTrack, audio.isPlaying, audio.sync.activeVerseKey, recordRecentRead],
+  );
+
+  const handleRequestedVerseHandled = useCallback(() => {
+    setRequestedVerseKey(null);
   }, []);
 
   const handleQuickPageSubmit = (e: React.FormEvent) => {
@@ -306,28 +361,22 @@ export default function App() {
             activeVerseKey={audio.sync.activeVerseKey}
             activeWordPosition={audio.sync.activeWordPosition}
             bookmarks={bookmarks}
+            hifzVersesMap={hifzProgress.versesMap}
             defaultRepeatCount={audio.hifzConfig.repeatCount}
+            requestedVerseKey={requestedVerseKey}
+            onRequestedVerseHandled={handleRequestedVerseHandled}
             onGoToPage={goToPage}
             onRetryLoadPage={(p) => {
               void ensurePageLoaded(p);
             }}
             onToggleBookmark={togglePageBookmark}
-            onSelectedVerseChange={(verse: QuranVerse | null) => {
-              if (!verse) {
-                setPendingPlayVerse(null);
-              } else {
-                const parsed = parseVerseKey(verse.verse_key);
-                setPendingPlayVerse({
-                  surahId: parsed.surahId,
-                  verseNumber: parsed.verseNumber,
-                  verseKey: verse.verse_key,
-                });
-              }
-            }}
+            onSelectedVerseChange={handleSelectedVerseChange}
             onRepeatVerse={(surahId, verseNum, count) => {
               setPendingPlayVerse(null);
               audio.repeatSpecificVerse(surahId, verseNum, count);
             }}
+            onSetVerseHifzStatus={hifzProgress.setVerseStatus}
+            onAddVerseToHifzGoal={hifzProgress.addVerseToGoal}
           />
         )}
       </main>
@@ -367,7 +416,12 @@ export default function App() {
               audio.playFromVerse(sId, vNum ?? 1);
             }}
             onTogglePlayPause={() => {
-              if (!audio.isPlaying && pendingPlayVerse) {
+              if (audio.isPlaying) {
+                setPendingPlayVerse(null);
+                audio.togglePlayPause(currentPageSurahId, currentPageFirstVerseNum);
+                return;
+              }
+              if (pendingPlayVerse) {
                 const target = pendingPlayVerse;
                 setPendingPlayVerse(null);
                 audio.playFromVerse(target.surahId, target.verseNumber);
@@ -391,6 +445,8 @@ export default function App() {
             onStartHifz={() => audio.startHifzSession()}
             onOpenHifzPanel={() => setHifzPanelOpen(true)}
             onToggleContinuousPlay={() => audio.setContinuousPlay((prev) => !prev)}
+            hifzVersesMap={hifzProgress.versesMap}
+            onSetVerseHifzStatus={hifzProgress.setVerseStatus}
           />
         </motion.div>
       )}
@@ -404,11 +460,29 @@ export default function App() {
         hifzConfig={audio.hifzConfig}
         hifzSession={audio.hifzSession}
         savedHifz={audio.savedHifz}
+        versesMap={hifzProgress.versesMap}
+        targets={hifzProgress.targets}
+        activeTargetId={hifzProgress.activeTargetId}
+        dailyGoal={hifzProgress.dailyGoal}
+        stats={hifzProgress.stats}
+        effectiveStreak={hifzProgress.effectiveStreak}
+        todayLog={hifzProgress.todayLog}
+        globalSummary={hifzProgress.globalSummary}
+        surahSummaries={hifzProgress.surahSummaries}
+        reviewVerses={hifzProgress.reviewVerses}
+        offlinePagesCount={hifzProgress.offlinePagesCount}
+        getTargetProgress={hifzProgress.getTargetProgress}
         onUpdateConfig={audio.updateHifzConfig}
         onSelectReciter={audio.selectReciter}
         onStartSession={(override, resumeV, resumeRep) => {
+          setPendingPlayVerse(null);
           if (!isBookOpen) setIsBookOpen(true);
           audio.startHifzSession(override, resumeV, resumeRep);
+        }}
+        onRepeatVerse={(surahId, verseNum, count) => {
+          setPendingPlayVerse(null);
+          if (!isBookOpen) setIsBookOpen(true);
+          audio.repeatSpecificVerse(surahId, verseNum, count);
         }}
         onPauseSession={audio.pauseSession}
         onResumeSession={audio.resumeSession}
@@ -416,6 +490,13 @@ export default function App() {
         onRestartCurrentVerse={audio.restartCurrentVerse}
         onPrevVerse={audio.prevVerse}
         onNextVerse={audio.nextVerse}
+        onSetVerseStatus={hifzProgress.setVerseStatus}
+        onUpdateDailyGoal={hifzProgress.updateDailyGoal}
+        onSaveGoalTarget={hifzProgress.saveGoalTarget}
+        onRemoveGoalTarget={hifzProgress.removeGoalTarget}
+        onSelectTarget={hifzProgress.setActiveTarget}
+        onOpenVerseInMushaf={handleNavigateToVerse}
+        onCacheSurahOffline={hifzProgress.cacheSurahForOffline}
       />
 
       {/* Drawers (Index complet & Paramètres de lecture) */}
@@ -428,6 +509,14 @@ export default function App() {
         currentPage={currentPage}
         bookmarks={bookmarks}
         lastRead={lastRead}
+        recentReads={recentReads}
+        hifzConfig={audio.hifzConfig}
+        hifzSession={audio.hifzSession}
+        savedHifz={audio.savedHifz}
+        hifzStatsSummary={{
+          mastered: hifzProgress.globalSummary.mastered,
+          toReview: hifzProgress.globalSummary.toReview,
+        }}
         onGoToPage={(p) => {
           goToPage(p);
           if (!isBookOpen) setIsBookOpen(true);
@@ -448,15 +537,19 @@ export default function App() {
           await goToRub(r);
           if (!isBookOpen) setIsBookOpen(true);
         }}
-        onGoToVerse={async (s, v) => {
-          await goToVerse(s, v);
-          if (!isBookOpen) setIsBookOpen(true);
-        }}
-        onPlayVerse={(s, v) => {
-          if (!isBookOpen) setIsBookOpen(true);
+        onGoToVerse={handleNavigateToVerse}
+        onPlayVerse={async (s, v) => {
+          setPendingPlayVerse(null);
+          await handleNavigateToVerse(s, v);
           audio.playFromVerse(s, v);
         }}
         onRemoveBookmark={removeBookmark}
+        onResumeHifz={(cfg, resumeV, resumeRep) => {
+          setPendingPlayVerse(null);
+          if (!isBookOpen) setIsBookOpen(true);
+          audio.startHifzSession(cfg, resumeV, resumeRep);
+        }}
+        onOpenHifzPanel={() => setHifzPanelOpen(true)}
       />
 
       <ReadingSettings

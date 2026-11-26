@@ -22,6 +22,7 @@ import { clampPage, getSpreadPages, parseVerseKey } from '../utils/quranPaginati
 
 const BOOKMARKS_KEY = 'mushaf_bookmarks_v1';
 const LAST_READ_KEY = 'mushaf_last_read_v1';
+const RECENT_READS_KEY = 'mushaf_recent_reads_v1';
 const SETTINGS_KEY = 'mushaf_settings_v1';
 
 const DEFAULT_SETTINGS: ReadingSettings = {
@@ -52,6 +53,12 @@ export function useQuran() {
   const [lastRead, setLastRead] = useState<LastReadPosition | null>(() =>
     readStorage<LastReadPosition | null>(LAST_READ_KEY, null),
   );
+  const [recentReads, setRecentReads] = useState<LastReadPosition[]>(() => {
+    const stored = readStorage<LastReadPosition[]>(RECENT_READS_KEY, []);
+    if (stored.length > 0) return stored;
+    const single = readStorage<LastReadPosition | null>(LAST_READ_KEY, null);
+    return single ? [single] : [];
+  });
 
   const [currentPage, setCurrentPage] = useState<number>(() =>
     clampPage(readStorage<LastReadPosition | null>(LAST_READ_KEY, null)?.pageNumber ?? 1),
@@ -187,15 +194,60 @@ export function useQuran() {
     ]);
   }, [currentPage, isSpreadMode, ensurePageLoaded]);
 
+  const recordRecentRead = useCallback(
+    (pageNumber: number, verseKey?: string, explicitSurahId?: number) => {
+      const clamped = clampPage(pageNumber);
+      const surahId =
+        explicitSurahId ??
+        (verseKey
+          ? parseVerseKey(verseKey).surahId
+          : pagesMap[clamped]?.verses[0]
+            ? parseVerseKey(pagesMap[clamped].verses[0].verse_key).surahId
+            : 1);
+
+      const entry: LastReadPosition = {
+        pageNumber: clamped,
+        surahId,
+        verseKey,
+        updatedAt: Date.now(),
+      };
+
+      setLastRead(entry);
+      try {
+        localStorage.setItem(LAST_READ_KEY, JSON.stringify(entry));
+      } catch {
+        // Ignore storage errors
+      }
+
+      setRecentReads((prev) => {
+        const filtered = prev.filter((item) => {
+          if (verseKey) {
+            return item.verseKey !== verseKey;
+          }
+          return item.pageNumber !== clamped || Boolean(item.verseKey);
+        });
+        const next = [entry, ...filtered].slice(0, 6);
+        try {
+          localStorage.setItem(RECENT_READS_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    },
+    [pagesMap],
+  );
+
   // Persist last read position whenever currentPage or its data updates
   useEffect(() => {
     const pageData = pagesMap[currentPage];
     const firstVerse = pageData?.verses[0];
-    const surahId = firstVerse ? parseVerseKey(firstVerse.verse_key).surahId : 1;
+    if (!firstVerse) return;
+    const surahId = parseVerseKey(firstVerse.verse_key).surahId;
     const nextLastRead: LastReadPosition = {
       pageNumber: currentPage,
       surahId,
-      verseKey: firstVerse?.verse_key,
+      verseKey: firstVerse.verse_key,
       updatedAt: Date.now(),
     };
     setLastRead(nextLastRead);
@@ -204,6 +256,18 @@ export function useQuran() {
     } catch {
       // Ignore storage errors
     }
+    setRecentReads((prev) => {
+      // Keep explicit verse reads at the top if on the same page
+      const existingOnPage = prev.find((r) => r.pageNumber === currentPage);
+      if (existingOnPage) return prev;
+      const next = [nextLastRead, ...prev].slice(0, 6);
+      try {
+        localStorage.setItem(RECENT_READS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
   }, [currentPage, pagesMap]);
 
   const goToPage = useCallback((page: number) => {
@@ -266,11 +330,14 @@ export function useQuran() {
   );
 
   const goToVerse = useCallback(
-    async (surahId: number, verseNumber: number) => {
-      const page = await getPageForVerse(`${surahId}:${verseNumber}`);
+    async (surahId: number, verseNumber: number): Promise<number> => {
+      const verseKey = `${surahId}:${verseNumber}`;
+      const page = await getPageForVerse(verseKey);
       goToPage(page);
+      recordRecentRead(page, verseKey, surahId);
+      return page;
     },
-    [goToPage],
+    [goToPage, recordRecentRead],
   );
 
   const togglePageBookmark = useCallback(
@@ -328,6 +395,7 @@ export function useQuran() {
     pageError,
     bookmarks,
     lastRead,
+    recentReads,
     settings,
     goToPage,
     nextSpreadOrPage,
@@ -338,6 +406,7 @@ export function useQuran() {
     goToRub,
     goToVerse,
     ensurePageLoaded,
+    recordRecentRead,
     togglePageBookmark,
     removeBookmark,
     updateSettings,

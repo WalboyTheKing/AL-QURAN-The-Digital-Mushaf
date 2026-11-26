@@ -1,7 +1,14 @@
+import {
+  getOfflineMeta,
+  getOfflinePage,
+  saveOfflineMeta,
+  saveOfflinePage,
+} from './offlineStorage';
 import type {
   JuzMapping,
   MushafPageData,
   QuranVerse,
+  SearchVerseResult,
   Surah,
   TranslationOption,
 } from '../types/quran';
@@ -52,22 +59,42 @@ export async function getChapters(): Promise<Surah[]> {
   if (chaptersCache) return chaptersCache;
   if (chaptersPromise) return chaptersPromise;
 
-  chaptersPromise = fetchJson<{ chapters: Surah[] }>(
-    `${QURAN_API_BASE}/chapters?language=fr`,
-  )
-    .then((data) => {
-      chaptersCache = data.chapters;
-      return data.chapters;
-    })
-    .finally(() => {
-      chaptersPromise = null;
-    });
+  chaptersPromise = (async () => {
+    const offline = await getOfflineMeta<Surah[]>('chapters');
+    if (offline && offline.length > 0) {
+      chaptersCache = offline;
+      // Refresh silently in background if online
+      void fetchJson<{ chapters: Surah[] }>(`${QURAN_API_BASE}/chapters?language=fr`)
+        .then((data) => {
+          chaptersCache = data.chapters;
+          void saveOfflineMeta('chapters', data.chapters);
+        })
+        .catch(() => {});
+      return offline;
+    }
+
+    const data = await fetchJson<{ chapters: Surah[] }>(
+      `${QURAN_API_BASE}/chapters?language=fr`,
+    );
+    chaptersCache = data.chapters;
+    void saveOfflineMeta('chapters', data.chapters);
+    return data.chapters;
+  })().finally(() => {
+    chaptersPromise = null;
+  });
 
   return chaptersPromise;
 }
 
 export async function getJuzs(): Promise<JuzMapping[]> {
   if (juzsCache) return juzsCache;
+
+  const offline = await getOfflineMeta<JuzMapping[]>('juzs');
+  if (offline && offline.length > 0) {
+    juzsCache = offline;
+    return offline;
+  }
+
   const data = await fetchJson<{ juzs: JuzMapping[] }>(`${QURAN_API_BASE}/juzs`);
   // API returns duplicate entries (ids 1..30 and 61..90); deduplicate by juz_number
   const seen = new Set<number>();
@@ -80,6 +107,7 @@ export async function getJuzs(): Promise<JuzMapping[]> {
   }
   unique.sort((a, b) => a.juz_number - b.juz_number);
   juzsCache = unique;
+  void saveOfflineMeta('juzs', unique);
   return unique;
 }
 
@@ -92,6 +120,16 @@ export async function getMushafPage(pageNumber: number): Promise<MushafPageData>
   if (existing) return existing;
 
   const request = (async (): Promise<MushafPageData> => {
+    // Check IndexedDB offline store first for instant & offline-ready loading
+    const offline = await getOfflinePage(page);
+    if (offline && offline.verses.length > 0) {
+      pageCache.set(page, offline);
+      for (const v of offline.verses) {
+        versePageCache.set(v.verse_key, v.page_number);
+      }
+      return offline;
+    }
+
     const allVerses: QuranVerse[] = [];
     let currentPage = 1;
     let hasNext = true;
@@ -143,6 +181,7 @@ export async function getMushafPage(pageNumber: number): Promise<MushafPageData>
     };
 
     pageCache.set(page, result);
+    void saveOfflinePage(result);
     return result;
   })().finally(() => {
     inFlightPageRequests.delete(page);
@@ -217,3 +256,34 @@ export async function getPageForVerse(verseKey: string): Promise<number> {
   versePageCache.set(verseKey, page);
   return page;
 }
+
+export async function searchQuranVerses(
+  query: string,
+  signal?: AbortSignal,
+): Promise<SearchVerseResult[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  const url = `${QURAN_API_BASE}/search?q=${encodeURIComponent(trimmed)}&size=8&language=fr`;
+  const response = await fetch(url, { signal });
+  if (!response.ok) return [];
+
+  const data = (await response.json()) as {
+    search?: {
+      results?: Array<{
+        verse_key: string;
+        text?: string;
+        translations?: Array<{ text: string }>;
+      }>;
+    };
+  };
+
+  return (data.search?.results ?? []).map((item) => ({
+    verseKey: item.verse_key,
+    textUthmani: item.text ?? '',
+    translationText: item.translations?.[0]?.text
+      ? stripHtmlTags(item.translations[0].text)
+      : undefined,
+  }));
+}
+
