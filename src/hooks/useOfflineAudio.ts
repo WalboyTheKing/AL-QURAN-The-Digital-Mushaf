@@ -46,6 +46,15 @@ export function useOfflineAudio(options?: UseOfflineAudioOptions) {
     setStatusIsError(false);
   }, []);
 
+  useEffect(() => {
+    if (!statusMessage) return;
+    const timer = window.setTimeout(() => {
+      setStatusMessage(null);
+      setStatusIsError(false);
+    }, 5500);
+    return () => window.clearTimeout(timer);
+  }, [statusMessage]);
+
   const cancelDownload = useCallback(() => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -103,7 +112,7 @@ export function useOfflineAudio(options?: UseOfflineAudioOptions) {
           setStatusMessage(
             isOffline
               ? 'Connexion Internet désactivée. Connectez-vous pour télécharger cet audio.'
-              : `Impossible de télécharger la sourate ${surahId} (${reciter.name}). Vérifiez votre connexion.`,
+              : `Connexion Internet indisponible ou forfait épuisé pour télécharger la sourate ${surahId}.`,
           );
         }
         return false;

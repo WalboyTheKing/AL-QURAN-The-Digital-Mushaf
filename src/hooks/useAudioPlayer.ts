@@ -27,6 +27,7 @@ import {
   type RepeatMode,
   type SavedHifzProgress,
 } from '../types/audio';
+import type { Surah } from '../types/quran';
 import { parseVerseKey } from '../utils/quranPagination';
 import { useVerseSynchronization } from './useVerseSynchronization';
 
@@ -112,12 +113,14 @@ function readSavedHifz(): SavedHifzProgress | null {
 }
 
 interface UseAudioPlayerArgs {
+  surahsById?: Record<number, Surah>;
   onVersePageRequest?: (pageNumber: number, verseKey: string) => void;
   onVerseRepetitionCompleted?: (surahId: number, verseNumber: number) => void;
   onHifzSessionCompleted?: () => void;
 }
 
 export function useAudioPlayer({
+  surahsById,
   onVersePageRequest,
   onVerseRepetitionCompleted,
   onHifzSessionCompleted,
@@ -1591,6 +1594,181 @@ export function useAudioPlayer({
     [hasActiveTrack, loadAndPlay, revokeLastObjectUrl],
   );
 
+  const clearAudioError = useCallback(() => {
+    setAudioError(null);
+  }, []);
+
+  useEffect(() => {
+    if (!audioError) return;
+    const timer = window.setTimeout(() => {
+      setAudioError(null);
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [audioError]);
+
+  const mediaActionsRef = useRef({
+    play: () => {},
+    pause: () => {},
+    toggle: () => {},
+    next: () => {},
+    prev: () => {},
+    stop: () => {},
+  });
+
+  mediaActionsRef.current = {
+    play: () => {
+      if (hasActiveTrack) {
+        resumeSession();
+      } else {
+        togglePlayPause(activeSurahIdRef.current, 1);
+      }
+    },
+    pause: () => {
+      pauseSession();
+    },
+    toggle: () => {
+      togglePlayPause(activeSurahIdRef.current, 1);
+    },
+    next: () => {
+      jumpVerse('next');
+    },
+    prev: () => {
+      jumpVerse('prev');
+    },
+    stop: () => {
+      stop();
+    },
+  };
+
+  // Register Web MediaSession & Android native notification media action handlers
+  useEffect(() => {
+    const win = window as unknown as {
+      __handleNativeMediaAction?: (action: string) => void;
+    };
+
+    win.__handleNativeMediaAction = (action: string) => {
+      switch (action) {
+        case 'play':
+          mediaActionsRef.current.play();
+          break;
+        case 'pause':
+          mediaActionsRef.current.pause();
+          break;
+        case 'toggle':
+          mediaActionsRef.current.toggle();
+          break;
+        case 'next':
+          mediaActionsRef.current.next();
+          break;
+        case 'prev':
+          mediaActionsRef.current.prev();
+          break;
+        case 'stop':
+          mediaActionsRef.current.stop();
+          break;
+        default:
+          break;
+      }
+    };
+
+    const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined;
+    if (ms) {
+      const safeSetHandler = (
+        action: MediaSessionAction,
+        handler: MediaSessionActionHandler | null,
+      ) => {
+        try {
+          ms.setActionHandler(action, handler);
+        } catch {
+          // Ignore unsupported MediaSession actions
+        }
+      };
+
+      safeSetHandler('play', () => mediaActionsRef.current.play());
+      safeSetHandler('pause', () => mediaActionsRef.current.pause());
+      safeSetHandler('previoustrack', () => mediaActionsRef.current.prev());
+      safeSetHandler('nexttrack', () => mediaActionsRef.current.next());
+      safeSetHandler('stop', () => mediaActionsRef.current.stop());
+    }
+
+    return () => {
+      delete win.__handleNativeMediaAction;
+      if (ms) {
+        const actions: MediaSessionAction[] = [
+          'play',
+          'pause',
+          'previoustrack',
+          'nexttrack',
+          'stop',
+        ];
+        for (const action of actions) {
+          try {
+            ms.setActionHandler(action, null);
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
+      }
+    };
+  }, []);
+
+  // Keep Web MediaSession & Android notification bar controls synced with active recitation
+  useEffect(() => {
+    const win = window as unknown as {
+      AndroidBridge?: {
+        updateMediaState?: (title: string, artist: string, isPlaying: boolean) => void;
+        stopMediaNotification?: () => void;
+      };
+    };
+
+    const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined;
+
+    if (!hasActiveTrack) {
+      if (ms) {
+        ms.playbackState = 'none';
+      }
+      win.AndroidBridge?.stopMediaNotification?.();
+      return;
+    }
+
+    const surah = surahsById?.[activeSurahId];
+    const surahLabel = surah
+      ? `${surah.id}. ${surah.name_simple}`
+      : `Sourate ${activeSurahId}`;
+    const title = sync.activeVerseKey
+      ? `${surahLabel} · Verset ${sync.activeVerseKey}`
+      : surahLabel;
+    const artist = activeReciter?.name ?? 'Mishary Rashid Al-Afasy';
+
+    if (ms) {
+      try {
+        if (typeof MediaMetadata !== 'undefined') {
+          ms.metadata = new MediaMetadata({
+            title,
+            artist,
+            album: 'AL-QURAN — Digital Mushaf',
+            artwork: [
+              { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+              { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+            ],
+          });
+        }
+        ms.playbackState = isPlaying ? 'playing' : 'paused';
+      } catch {
+        // Ignore MediaMetadata errors on unsupported browsers
+      }
+    }
+
+    win.AndroidBridge?.updateMediaState?.(title, artist, isPlaying);
+  }, [
+    activeReciter?.name,
+    activeSurahId,
+    hasActiveTrack,
+    isPlaying,
+    surahsById,
+    sync.activeVerseKey,
+  ]);
+
   return {
     reciters,
     recitersLoading,
@@ -1601,6 +1779,7 @@ export function useAudioPlayer({
     hasActiveTrack,
     isBuffering,
     audioError,
+    clearAudioError,
     currentTime,
     duration,
     volume,

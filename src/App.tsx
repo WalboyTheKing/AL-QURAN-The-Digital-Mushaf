@@ -7,9 +7,14 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   Sun,
   Volume2,
+  X,
 } from 'lucide-react';
 import { HifzPanel } from './components/audio/HifzPanel';
 import { QuranAudioPlayer } from './components/audio/QuranAudioPlayer';
@@ -200,15 +205,11 @@ export default function App() {
       if (verseKey) {
         recordRecentRead(targetPage, verseKey, parseVerseKey(verseKey).surahId);
       }
-      if (!isBookOpen) {
-        setIsBookOpen(true);
-        pushMushafHistoryState();
-      }
       if (!isPageVisibleInSpread(targetPage, currentPage, isSpreadMode)) {
         goToPage(targetPage);
       }
     },
-    [isBookOpen, currentPage, isSpreadMode, goToPage, pushMushafHistoryState, recordRecentRead],
+    [currentPage, isSpreadMode, goToPage, recordRecentRead],
   );
 
   const hifzProgress = useHifzProgress(surahs);
@@ -219,6 +220,7 @@ export default function App() {
   });
 
   const audio = useAudioPlayer({
+    surahsById,
     onVersePageRequest: handleAudioVersePageRequest,
     onVerseRepetitionCompleted: hifzProgress.recordPracticeRepetition,
     onHifzSessionCompleted: hifzProgress.recordSessionCompleted,
@@ -759,6 +761,12 @@ export default function App() {
             onDownloadSurah={handleDownloadSurahWithActiveReciter}
             onCancelDownload={offlineAudio.cancelDownload}
             onClearOfflineStatus={offlineAudio.clearStatus}
+            onClearAudioError={audio.clearAudioError}
+            onNavigateToSurah={(sId) => {
+              setPendingPlayVerse(null);
+              setRequestedVerseKey(null);
+              goToSurah(sId);
+            }}
             onPlaySurah={(sId, vNum) => {
               setPendingPlayVerse(null);
               audio.playFromVerse(sId, vNum ?? 1);
@@ -798,6 +806,86 @@ export default function App() {
             onSetVerseHifzStatus={hifzProgress.setVerseStatus}
           />
         </motion.div>
+      )}
+
+      {/* Compact Background Audio Bar on Home / Surah Index */}
+      {!isBookOpen && audio.hasActiveTrack && (
+        <div className="shrink-0 z-30 border-t border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/95 backdrop-blur-sm px-3 sm:px-6 py-2">
+          <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleOpenBookAt(currentPage, audio.sync.activeVerseKey ?? undefined)}
+              className="flex-1 min-w-0 text-left cursor-pointer group"
+              title="Ouvrir la page de lecture en cours"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--mushaf-ink)] truncate group-hover:text-[var(--mushaf-emerald)] transition-colors">
+                <Volume2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)] shrink-0" />
+                <span className="truncate">
+                  {surahsById[audio.activeSurahId]
+                    ? `${surahsById[audio.activeSurahId].id}. ${surahsById[audio.activeSurahId].name_simple}`
+                    : `Sourate ${audio.activeSurahId}`}
+                </span>
+                {audio.sync.activeVerseKey && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[var(--mushaf-emerald)] tabular-nums shrink-0">
+                      {audio.sync.activeVerseKey}
+                    </span>
+                  </>
+                )}
+              </div>
+              <p className="text-[11px] text-[var(--mushaf-ink-muted)] truncate pl-5">
+                {audio.activeReciter?.name ?? 'Mishary Rashid Al-Afasy'} · Lecture en arrière-plan
+              </p>
+            </button>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={audio.prevVerse}
+                aria-label="Verset précédent"
+                title="Verset précédent"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] cursor-pointer"
+              >
+                <SkipBack className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => audio.togglePlayPause(audio.activeSurahId, 1)}
+                aria-label={audio.isPlaying ? 'Pause' : 'Lire'}
+                title={audio.isPlaying ? 'Pause' : 'Lire'}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] cursor-pointer"
+              >
+                {audio.isPlaying ? (
+                  <Pause className="w-4 h-4" />
+                ) : (
+                  <Play className="w-4 h-4 ml-0.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={audio.nextVerse}
+                aria-label="Verset suivant"
+                title="Verset suivant"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] cursor-pointer"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={audio.stop}
+                aria-label="Arrêter la récitation"
+                title="Arrêter la récitation"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Mode Hifz Panel */}

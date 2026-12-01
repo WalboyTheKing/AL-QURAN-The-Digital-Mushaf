@@ -69,6 +69,8 @@ interface QuranAudioPlayerProps {
   onDownloadSurah: (surahId: number) => void;
   onCancelDownload: () => void;
   onClearOfflineStatus: () => void;
+  onClearAudioError?: () => void;
+  onNavigateToSurah?: (surahId: number) => void;
   onPlaySurah: (surahId: number, verseNumber?: number) => void;
   onTogglePlayPause: () => void;
   onStop: () => void;
@@ -141,6 +143,8 @@ export function QuranAudioPlayer({
   onDownloadSurah,
   onCancelDownload,
   onClearOfflineStatus,
+  onClearAudioError,
+  onNavigateToSurah,
   onPlaySurah,
   onTogglePlayPause,
   onStop,
@@ -434,10 +438,10 @@ export function QuranAudioPlayer({
               )}
               <span className="truncate">{bannerMessage}</span>
             </div>
-            {offlineStatusMessage && (
+            {(offlineStatusMessage || (audioError && onClearAudioError)) && (
               <button
                 type="button"
-                onClick={onClearOfflineStatus}
+                onClick={offlineStatusMessage ? onClearOfflineStatus : onClearAudioError}
                 aria-label="Fermer la notification"
                 className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 shrink-0 cursor-pointer"
               >
@@ -584,7 +588,16 @@ export function QuranAudioPlayer({
             <div className="flex flex-wrap items-center gap-2 min-w-0 w-full md:w-auto">
               <select
                 value={displayedSurahId}
-                onChange={(e) => onPlaySurah(Number(e.target.value), 1)}
+                onChange={(e) => {
+                  const targetSurahId = Number(e.target.value);
+                  if (downloadedSurahIds.includes(targetSurahId)) {
+                    onPlaySurah(targetSurahId, 1);
+                  } else if (onNavigateToSurah) {
+                    onNavigateToSurah(targetSurahId);
+                  } else {
+                    onPlaySurah(targetSurahId, 1);
+                  }
+                }}
                 aria-label="Sourate à réciter"
                 className="px-2 py-1 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-xs font-medium text-[var(--mushaf-ink)] max-w-[165px] truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)]"
               >

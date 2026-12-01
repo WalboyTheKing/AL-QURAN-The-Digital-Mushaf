@@ -223,6 +223,57 @@ export async function resolveOfflineOrRemoteVerseAudioUrl(
   return { url: remoteUrl, isObjectUrl: false };
 }
 
+async function fetchAudioBlobChecked(
+  url: string,
+  signal?: AbortSignal,
+  timeoutMs = 30000,
+): Promise<{ blob: Blob; contentType: string }> {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onParentAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    signal.addEventListener('abort', onParentAbort, { once: true });
+  }
+
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`Erreur réseau (${response.status}).`);
+    }
+    const contentType = (response.headers.get('Content-Type') ?? '').toLowerCase();
+    if (contentType.includes('text/html') || contentType.includes('application/xhtml')) {
+      throw new Error('Connexion Internet indisponible ou forfait expiré.');
+    }
+    const blob = await response.blob();
+    if (!blob || blob.size < 512) {
+      throw new Error('Fichier audio incomplet. Vérifiez votre connexion Internet.');
+    }
+    return {
+      blob,
+      contentType: contentType || 'audio/mpeg',
+    };
+  } catch (err) {
+    if (timedOut) {
+      throw new Error('Délai dépassé. Vérifiez votre connexion Internet ou votre forfait.');
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+    if (signal) {
+      signal.removeEventListener('abort', onParentAbort);
+    }
+  }
+}
+
 export async function downloadReciterSurahOffline(
   reciter: ReciterInfo,
   surahId: number,
@@ -255,21 +306,20 @@ export async function downloadReciterSurahOffline(
     const data = await fetchChapterAudioFn(reciter, surahId);
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-    await saveOfflineChapterAudioMeta(data);
-
-    const response = await fetch(data.audioUrl, { signal });
-    if (!response.ok) {
-      throw new Error(`Impossible de télécharger la sourate ${surahId}.`);
-    }
-    const blob = await response.blob();
+    const { blob, contentType } = await fetchAudioBlobChecked(
+      data.audioUrl,
+      signal,
+      45000,
+    );
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
+    await saveOfflineChapterAudioMeta(data);
     await putAudioBlobInCache(
       getChapterCacheKey(reciter.id, surahId),
       new Response(blob, {
         status: 200,
         headers: {
-          'Content-Type': response.headers.get('Content-Type') ?? 'audio/mpeg',
+          'Content-Type': contentType,
         },
       }),
     );
@@ -306,17 +356,13 @@ export async function downloadReciterSurahOffline(
         const existing = await cache.match(key);
         if (!existing) {
           const url = `https://cdn.islamic.network/quran/audio/128/${reciter.editionIdentifier}/${verse.id}.mp3`;
-          const res = await fetch(url, { signal });
-          if (!res.ok) {
-            throw new Error(`Erreur téléchargement verset ${verse.verse_key}`);
-          }
-          const blob = await res.blob();
+          const { blob, contentType } = await fetchAudioBlobChecked(url, signal, 20000);
           await cache.put(
             key,
             new Response(blob, {
               status: 200,
               headers: {
-                'Content-Type': res.headers.get('Content-Type') ?? 'audio/mpeg',
+                'Content-Type': contentType,
               },
             }),
           );
