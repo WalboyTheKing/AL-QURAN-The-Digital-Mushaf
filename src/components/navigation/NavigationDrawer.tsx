@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bookmark,
   Clock,
@@ -26,10 +26,11 @@ import { SurahSelector } from './SurahSelector';
 import { UniversalSearch } from './UniversalSearch';
 import { VerseNavigator } from './VerseNavigator';
 
-type NavTab = 'surahs' | 'pages' | 'juz' | 'verse' | 'bookmarks';
+export type NavTab = 'surahs' | 'pages' | 'juz' | 'verse' | 'bookmarks';
 
 interface NavigationDrawerProps {
   isOpen: boolean;
+  initialTab?: NavTab;
   onClose: () => void;
   surahs: Surah[];
   surahsById: Record<number, Surah>;
@@ -63,6 +64,7 @@ interface NavigationDrawerProps {
 
 export function NavigationDrawer({
   isOpen,
+  initialTab = 'surahs',
   onClose,
   surahs,
   surahsById,
@@ -86,8 +88,14 @@ export function NavigationDrawer({
   onResumeHifz,
   onOpenHifzPanel,
 }: NavigationDrawerProps) {
-  const [tab, setTab] = useState<NavTab>('surahs');
+  const [tab, setTab] = useState<NavTab>(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 

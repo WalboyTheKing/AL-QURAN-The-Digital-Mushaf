@@ -67,6 +67,21 @@ let navChapterMetaCache: Record<string, ChapterVerseMeta[]> | null = null;
 const chapterAudioCache = new Map<string, ChapterAudioData>();
 const chapterVerseMetaCache = new Map<number, ChapterVerseMeta[]>();
 
+export const DEFAULT_MISHARY_RECITER: ReciterInfo = {
+  id: 'qdc:7',
+  numericId: 7,
+  provider: 'qurancom',
+  playbackMode: 'chapter_segments',
+  name: 'Mishary Rashid Al-Afasy',
+  style: null,
+  syncPrecision: 'word',
+  available: true,
+};
+
+export function invalidateChapterAudioCache(reciterId: string, chapterId: number): void {
+  chapterAudioCache.delete(`${reciterId}:${chapterId}`);
+}
+
 const RECITER_FRENCH_NAMES: Record<string, string> = {
   'Mishari Rashid al-`Afasy': 'Mishary Rashid Al-Afasy',
   'Abdur-Rahman as-Sudais': 'Abdul Rahman Al-Sudais',

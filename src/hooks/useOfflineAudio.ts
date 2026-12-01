@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getChapterAudio, getChapterVerseMeta } from '../services/audioService';
+import {
+  getChapterAudio,
+  getChapterVerseMeta,
+  invalidateChapterAudioCache,
+} from '../services/audioService';
 import {
   deleteReciterOfflineAudio,
   downloadFullReciterOffline,
   downloadReciterSurahOffline,
   getDownloadedAudioMap,
+  isBundledMisharySurah,
   type OfflineAudioDownloadProgress,
 } from '../services/offlineAudioStorage';
 import type { ReciterInfo } from '../types/audio';
 import { TOTAL_SURAHS } from '../utils/quranPagination';
 
-export function useOfflineAudio() {
+interface UseOfflineAudioOptions {
+  onSurahDownloaded?: (reciterId: string, surahId: number) => void;
+}
+
+export function useOfflineAudio(options?: UseOfflineAudioOptions) {
   const [downloadedMap, setDownloadedMap] = useState<Record<string, number[]>>(() =>
     getDownloadedAudioMap(),
   );
@@ -18,8 +27,11 @@ export function useOfflineAudio() {
     useState<OfflineAudioDownloadProgress | null>(null);
   const [downloadingSingleKey, setDownloadingSingleKey] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusIsError, setStatusIsError] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const onSurahDownloadedRef = useRef(options?.onSurahDownloaded);
+  onSurahDownloadedRef.current = options?.onSurahDownloaded;
 
   const refreshDownloadedMap = useCallback(() => {
     setDownloadedMap(getDownloadedAudioMap());
@@ -29,6 +41,11 @@ export function useOfflineAudio() {
     refreshDownloadedMap();
   }, [refreshDownloadedMap]);
 
+  const clearStatus = useCallback(() => {
+    setStatusMessage(null);
+    setStatusIsError(false);
+  }, []);
+
   const cancelDownload = useCallback(() => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -36,17 +53,32 @@ export function useOfflineAudio() {
     }
     setDownloadingState(null);
     setDownloadingSingleKey(null);
-    setStatusMessage('Téléchargement audio mis en pause. Vous pourrez reprendre plus tard.');
+    setStatusIsError(false);
+    setStatusMessage('Téléchargement audio interrompu.');
     refreshDownloadedMap();
   }, [refreshDownloadedMap]);
 
   const downloadSurah = useCallback(
-    async (reciter: ReciterInfo, surahId: number) => {
-      if (downloadingState || downloadingSingleKey) return;
+    async (reciter: ReciterInfo, surahId: number): Promise<boolean> => {
+      if (downloadingState || downloadingSingleKey) return false;
+
+      if (
+        !isBundledMisharySurah(reciter.id, surahId) &&
+        typeof navigator !== 'undefined' &&
+        navigator.onLine === false
+      ) {
+        setStatusIsError(true);
+        setStatusMessage(
+          'Connexion Internet désactivée. Connectez-vous pour télécharger l’audio de cette sourate.',
+        );
+        return false;
+      }
+
       const controller = new AbortController();
       abortControllerRef.current = controller;
       setDownloadingSingleKey(`${reciter.id}:${surahId}`);
       setStatusMessage(null);
+      setStatusIsError(false);
 
       try {
         await downloadReciterSurahOffline(
@@ -57,14 +89,24 @@ export function useOfflineAudio() {
           undefined,
           controller.signal,
         );
+        invalidateChapterAudioCache(reciter.id, surahId);
         refreshDownloadedMap();
-        setStatusMessage(`Sourate ${surahId} (${reciter.name}) prête hors-ligne.`);
+        onSurahDownloadedRef.current?.(reciter.id, surahId);
+        setStatusIsError(false);
+        setStatusMessage(`Sourate ${surahId} (${reciter.name}) téléchargée hors-ligne.`);
+        return true;
       } catch (err) {
         if ((err as Error)?.name !== 'AbortError') {
+          const isOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false;
+          setStatusIsError(true);
           setStatusMessage(
-            `Impossible de télécharger la sourate ${surahId} (${reciter.name}). Vérifiez votre connexion.`,
+            isOffline
+              ? 'Connexion Internet désactivée. Connectez-vous pour télécharger cet audio.'
+              : `Impossible de télécharger la sourate ${surahId} (${reciter.name}). Vérifiez votre connexion.`,
           );
         }
+        return false;
       } finally {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
@@ -79,9 +121,18 @@ export function useOfflineAudio() {
     async (reciter: ReciterInfo) => {
       if (downloadingState || downloadingSingleKey) return;
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatusIsError(true);
+        setStatusMessage(
+          'Connexion Internet désactivée. Connectez-vous pour télécharger les sourates.',
+        );
+        return;
+      }
+
       const controller = new AbortController();
       abortControllerRef.current = controller;
       setStatusMessage(null);
+      setStatusIsError(false);
 
       const allSurahIds = Array.from({ length: TOTAL_SURAHS }, (_, idx) => idx + 1);
       const existing = downloadedMap[reciter.id] ?? [];
@@ -102,12 +153,14 @@ export function useOfflineAudio() {
           (progress) => {
             setDownloadingState(progress);
             refreshDownloadedMap();
+            onSurahDownloadedRef.current?.(reciter.id, progress.currentSurahId);
           },
           controller.signal,
         );
 
         refreshDownloadedMap();
         if (!controller.signal.aborted) {
+          setStatusIsError(false);
           if (doneCount >= TOTAL_SURAHS) {
             setStatusMessage(
               `Voix complète de ${reciter.name} (114/114 sourates) téléchargée hors-ligne.`,
@@ -120,8 +173,13 @@ export function useOfflineAudio() {
         }
       } catch (err) {
         if ((err as Error)?.name !== 'AbortError') {
+          const isOffline =
+            typeof navigator !== 'undefined' && navigator.onLine === false;
+          setStatusIsError(true);
           setStatusMessage(
-            `Téléchargement interrompu pour ${reciter.name}. Vous pouvez reprendre à tout moment.`,
+            isOffline
+              ? 'Connexion Internet coupée pendant le téléchargement.'
+              : `Téléchargement interrompu pour ${reciter.name}. Vous pouvez reprendre à tout moment.`,
           );
         }
       } finally {
@@ -138,6 +196,7 @@ export function useOfflineAudio() {
     async (reciter: ReciterInfo) => {
       await deleteReciterOfflineAudio(reciter.id, reciter.editionIdentifier);
       refreshDownloadedMap();
+      setStatusIsError(false);
       setStatusMessage(
         reciter.id === 'qdc:7'
           ? 'Audios téléchargés supprimés (les 4 sourates incluses restent prêtes hors-ligne).'
@@ -152,6 +211,8 @@ export function useOfflineAudio() {
     downloadingState,
     downloadingSingleKey,
     statusMessage,
+    statusIsError,
+    clearStatus,
     refreshDownloadedMap,
     downloadSurah,
     downloadFullVoice,

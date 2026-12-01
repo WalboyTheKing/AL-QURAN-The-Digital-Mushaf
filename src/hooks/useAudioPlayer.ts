@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type ChapterVerseMeta,
+  DEFAULT_MISHARY_RECITER,
   getAvailableReciters,
   getChapterAudio,
   getChapterVerseMeta,
   getPerVerseAudioUrl,
+  invalidateChapterAudioCache,
   removeCustomReciter as removeStoredCustomReciter,
   saveCustomReciter as saveStoredCustomReciter,
 } from '../services/audioService';
@@ -29,6 +31,64 @@ import { parseVerseKey } from '../utils/quranPagination';
 import { useVerseSynchronization } from './useVerseSynchronization';
 
 const HIFZ_STORAGE_KEY = 'mushaf_hifz_session_v1';
+const AUDIO_PREFS_STORAGE_KEY = 'mushaf_audio_prefs_v1';
+
+interface StoredAudioPrefs {
+  reciterId: string;
+  volume: number;
+  isMuted: boolean;
+  playbackRate: number;
+  continuousPlay: boolean;
+}
+
+const DEFAULT_AUDIO_PREFS: StoredAudioPrefs = {
+  reciterId: 'qdc:7',
+  volume: 0.9,
+  isMuted: false,
+  playbackRate: 1,
+  continuousPlay: true,
+};
+
+function readAudioPrefs(): StoredAudioPrefs {
+  try {
+    const raw = localStorage.getItem(AUDIO_PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_AUDIO_PREFS;
+    const parsed = JSON.parse(raw) as Partial<StoredAudioPrefs>;
+    const vol = Number(parsed.volume);
+    const rate = Number(parsed.playbackRate);
+    return {
+      reciterId:
+        typeof parsed.reciterId === 'string' && parsed.reciterId.trim()
+          ? parsed.reciterId
+          : DEFAULT_AUDIO_PREFS.reciterId,
+      volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : DEFAULT_AUDIO_PREFS.volume,
+      isMuted:
+        typeof parsed.isMuted === 'boolean' ? parsed.isMuted : DEFAULT_AUDIO_PREFS.isMuted,
+      playbackRate:
+        Number.isFinite(rate) && rate >= 0.5 && rate <= 2
+          ? rate
+          : DEFAULT_AUDIO_PREFS.playbackRate,
+      continuousPlay:
+        typeof parsed.continuousPlay === 'boolean'
+          ? parsed.continuousPlay
+          : DEFAULT_AUDIO_PREFS.continuousPlay,
+    };
+  } catch {
+    return DEFAULT_AUDIO_PREFS;
+  }
+}
+
+function saveAudioPrefs(patch: Partial<StoredAudioPrefs>): void {
+  try {
+    const current = readAudioPrefs();
+    localStorage.setItem(
+      AUDIO_PREFS_STORAGE_KEY,
+      JSON.stringify({ ...current, ...patch }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const DEFAULT_HIFZ_CONFIG: HifzConfig = {
   surahId: 1,
@@ -66,7 +126,9 @@ export function useAudioPlayer({
 
   const [reciters, setReciters] = useState<ReciterInfo[]>([]);
   const [recitersLoading, setRecitersLoading] = useState(true);
-  const [activeReciter, setActiveReciter] = useState<ReciterInfo | null>(null);
+  const [activeReciter, setActiveReciter] = useState<ReciterInfo | null>(
+    DEFAULT_MISHARY_RECITER,
+  );
 
   const [activeSurahId, setActiveSurahId] = useState<number>(1);
   const [chapterAudio, setChapterAudio] = useState<ChapterAudioData | null>(null);
@@ -80,19 +142,23 @@ export function useAudioPlayer({
   const [audioError, setAudioError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [volume, setVolumeState] = useState(0.9);
-  const [isMuted, setIsMuted] = useState(false);
-  const [playbackRate, setPlaybackRateState] = useState(1);
+  const [volume, setVolumeState] = useState(() => readAudioPrefs().volume);
+  const [isMuted, setIsMuted] = useState(() => readAudioPrefs().isMuted);
+  const [playbackRate, setPlaybackRateState] = useState(() => readAudioPrefs().playbackRate);
 
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('none');
-  const [continuousPlay, setContinuousPlay] = useState(true);
+  const [continuousPlay, setContinuousPlayState] = useState(() => readAudioPrefs().continuousPlay);
 
   const [savedHifz, setSavedHifz] = useState<SavedHifzProgress | null>(() => readSavedHifz());
 
-  const [hifzConfig, setHifzConfig] = useState<HifzConfig>(() => ({
-    ...DEFAULT_HIFZ_CONFIG,
-    ...(readSavedHifz()?.config ?? {}),
-  }));
+  const [hifzConfig, setHifzConfig] = useState<HifzConfig>(() => {
+    const prefs = readAudioPrefs();
+    return {
+      ...DEFAULT_HIFZ_CONFIG,
+      reciterId: prefs.reciterId,
+      ...(readSavedHifz()?.config ?? {}),
+    };
+  });
 
   const [hifzSession, setHifzSession] = useState<HifzSessionState>(() => {
     const saved = readSavedHifz();
@@ -195,9 +261,12 @@ export function useAudioPlayer({
 
   // Initialize persistent HTML5 Audio element once
   useEffect(() => {
+    const prefs = readAudioPrefs();
     const audio = new Audio();
     audio.preload = 'metadata';
-    audio.volume = 0.9;
+    audio.volume = prefs.volume;
+    audio.muted = prefs.isMuted;
+    audio.playbackRate = prefs.playbackRate;
     audioRef.current = audio;
 
     return () => {
@@ -217,19 +286,21 @@ export function useAudioPlayer({
       .then((list) => {
         if (!active) return;
         setReciters(list);
-        const savedReciterId = hifzConfigRef.current.reciterId;
+        const savedReciterId = readAudioPrefs().reciterId || hifzConfigRef.current.reciterId;
         const preferred =
           list.find((r) => r.id === savedReciterId) ??
           list.find((r) => r.id === 'qdc:7') ??
           list[0] ??
-          null;
+          DEFAULT_MISHARY_RECITER;
         setActiveReciter(preferred);
         if (preferred) {
           setHifzConfig((prev) => ({ ...prev, reciterId: preferred.id }));
         }
       })
       .catch(() => {
-        if (active) setAudioError('Impossible de charger les récitateurs.');
+        if (active) {
+          setActiveReciter((prev) => prev ?? DEFAULT_MISHARY_RECITER);
+        }
       })
       .finally(() => {
         if (active) setRecitersLoading(false);
@@ -325,7 +396,11 @@ export function useAudioPlayer({
             }
           };
 
-          if (loadedChapterKeyRef.current !== logicalKey || !audio.src) {
+          if (
+            loadedChapterKeyRef.current !== logicalKey ||
+            !audio.src ||
+            Boolean(audio.error)
+          ) {
             const resolved = await resolveOfflineOrRemoteAudioUrl(
               reciter.id,
               surahId,
@@ -340,21 +415,34 @@ export function useAudioPlayer({
               lastObjectUrlRef.current = resolved.url;
             }
             loadedChapterKeyRef.current = logicalKey;
-            audio.src = resolved.url;
-            audio.load();
+            let settled = false;
             const onLoaded = () => {
+              if (settled) return;
+              settled = true;
               audio.removeEventListener('loadedmetadata', onLoaded);
+              audio.removeEventListener('canplay', onLoaded);
               applySeekAndPlay();
             };
             audio.addEventListener('loadedmetadata', onLoaded);
+            audio.addEventListener('canplay', onLoaded);
+            audio.src = resolved.url;
+            audio.load();
+            if (audio.readyState >= 1) {
+              onLoaded();
+            }
           } else if (audio.readyState >= 1) {
             applySeekAndPlay();
           } else {
+            let settled = false;
             const onLoaded = () => {
+              if (settled) return;
+              settled = true;
               audio.removeEventListener('loadedmetadata', onLoaded);
+              audio.removeEventListener('canplay', onLoaded);
               applySeekAndPlay();
             };
             audio.addEventListener('loadedmetadata', onLoaded);
+            audio.addEventListener('canplay', onLoaded);
           }
         } else {
           const verseMeta =
@@ -681,6 +769,8 @@ export function useAudioPlayer({
       setIsBuffering(false);
     };
     const onError = () => {
+      loadedChapterKeyRef.current = null;
+      setHasActiveTrack(false);
       setAudioError('Flux audio momentanément indisponible. Vérifiez votre connexion.');
       setIsPlaying(false);
       setIsBuffering(false);
@@ -1212,8 +1302,19 @@ export function useAudioPlayer({
         return;
       }
 
-      if (!audio.src) {
-        if (repeatModeRef.current !== 'none') {
+      const expectedLogicalKey = `${reciter.id}:${fallbackSurahId}`;
+      const needsFreshLoad =
+        !audio.src ||
+        Boolean(audio.error) ||
+        (!hasActiveTrack && loadedChapterKeyRef.current !== expectedLogicalKey) ||
+        (audio.paused && activeSurahIdRef.current !== fallbackSurahId);
+
+      if (needsFreshLoad) {
+        if (
+          repeatModeRef.current !== 'none' &&
+          !audio.src &&
+          hifzSessionRef.current.surahId === fallbackSurahId
+        ) {
           startHifzSession();
         } else {
           void loadAndPlay(reciter, fallbackSurahId, fallbackVerseNumber, true);
@@ -1227,7 +1328,7 @@ export function useAudioPlayer({
         pauseSession();
       }
     },
-    [loadAndPlay, pauseSession, resumeSession, startHifzSession],
+    [hasActiveTrack, loadAndPlay, pauseSession, resumeSession, startHifzSession],
   );
 
   const stop = useCallback(() => {
@@ -1367,6 +1468,7 @@ export function useAudioPlayer({
           };
 
       setActiveReciter(nextReciter);
+      saveAudioPrefs({ reciterId: nextReciter.id });
       setHifzConfig((prev) => ({ ...prev, reciterId: nextReciter.id }));
       if (wasPlaying) {
         void loadAndPlay(nextReciter, parsed.surahId, parsed.verseNumber, isPlaying);
@@ -1385,11 +1487,13 @@ export function useAudioPlayer({
   const setVolume = useCallback((v: number) => {
     const clamped = Math.max(0, Math.min(1, v));
     setVolumeState(clamped);
+    const muted = clamped === 0;
     if (audioRef.current) {
       audioRef.current.volume = clamped;
-      audioRef.current.muted = clamped === 0;
+      audioRef.current.muted = muted;
     }
-    setIsMuted(clamped === 0);
+    setIsMuted(muted);
+    saveAudioPrefs({ volume: clamped, isMuted: muted });
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -1397,6 +1501,7 @@ export function useAudioPlayer({
     const nextMuted = !isMuted;
     audioRef.current.muted = nextMuted;
     setIsMuted(nextMuted);
+    saveAudioPrefs({ isMuted: nextMuted });
   }, [isMuted]);
 
   const setPlaybackRate = useCallback((rate: number) => {
@@ -1404,7 +1509,19 @@ export function useAudioPlayer({
     if (audioRef.current) {
       audioRef.current.playbackRate = rate;
     }
+    saveAudioPrefs({ playbackRate: rate });
   }, []);
+
+  const setContinuousPlay = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      setContinuousPlayState((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        saveAudioPrefs({ continuousPlay: next });
+        return next;
+      });
+    },
+    [],
+  );
 
   const addCustomReciter = useCallback(
     (reciter: ReciterInfo, autoSelect = true) => {
@@ -1416,6 +1533,7 @@ export function useAudioPlayer({
       });
       if (autoSelect) {
         setActiveReciter(normalized);
+        saveAudioPrefs({ reciterId: normalized.id });
         setHifzConfig((prev) => ({ ...prev, reciterId: normalized.id }));
         const wasPlaying = isPlaying || Boolean(audioRef.current?.src);
         if (wasPlaying) {
@@ -1431,15 +1549,47 @@ export function useAudioPlayer({
     setReciters((prev) => {
       const next = prev.filter((r) => r.id !== reciterId);
       if (activeReciterRef.current?.id === reciterId) {
-        const fallback = next.find((r) => r.id === 'qdc:7') ?? next[0] ?? null;
+        const fallback = next.find((r) => r.id === 'qdc:7') ?? next[0] ?? DEFAULT_MISHARY_RECITER;
         setActiveReciter(fallback);
-        if (fallback) {
-          setHifzConfig((cfg) => ({ ...cfg, reciterId: fallback.id }));
-        }
+        saveAudioPrefs({ reciterId: fallback.id });
+        setHifzConfig((cfg) => ({ ...cfg, reciterId: fallback.id }));
       }
       return next;
     });
   }, []);
+
+  const notifySurahDownloaded = useCallback(
+    (reciterId: string, surahId: number) => {
+      invalidateChapterAudioCache(reciterId, surahId);
+      setAudioError(null);
+
+      const audio = audioRef.current;
+      const logicalKey = `${reciterId}:${surahId}`;
+      if (loadedChapterKeyRef.current === logicalKey || Boolean(audio?.error)) {
+        loadedChapterKeyRef.current = null;
+        if (audio && audio.paused) {
+          audio.removeAttribute('src');
+          audio.load();
+          revokeLastObjectUrl();
+          setHasActiveTrack(false);
+        }
+      }
+
+      const currentReciter = activeReciterRef.current;
+      if (
+        currentReciter &&
+        currentReciter.id === reciterId &&
+        (!audio ||
+          (audio.paused &&
+            (!hasActiveTrack ||
+              activeSurahIdRef.current === surahId ||
+              Boolean(audio.error))))
+      ) {
+        void loadAndPlay(currentReciter, surahId, 1, false);
+      }
+    },
+    [hasActiveTrack, loadAndPlay, revokeLastObjectUrl],
+  );
 
   return {
     reciters,
@@ -1484,5 +1634,6 @@ export function useAudioPlayer({
     repeatVerseRange,
     startHifzSession,
     setContinuousPlay,
+    notifySurahDownloaded,
   };
 }

@@ -14,6 +14,7 @@ interface QuranTextProps {
   pageData: MushafPageData;
   surahsById: Record<number, Surah>;
   settings: ReadingSettings;
+  isFullscreen?: boolean;
   activeVerseKey: string | null;
   activeWordPosition: number | null;
   selectedVerseKey: string | null;
@@ -46,8 +47,8 @@ function SurahCartouche({ surah }: { surah?: Surah }) {
   const revPlace = surah.revelation_place === 'makkah' ? 'Mecquoise' : 'Médinoise';
 
   return (
-    <div className="my-3 first:mt-1 select-none" dir="rtl">
-      <div className="relative rounded-md border border-[var(--mushaf-gold)]/55 bg-gradient-to-r from-[var(--mushaf-gold-soft)]/30 via-[var(--mushaf-paper-edge)] to-[var(--mushaf-gold-soft)]/30 px-4 py-2 text-center shadow-[inset_0_0_0_2px_var(--mushaf-paper),inset_0_0_0_3px_var(--mushaf-gold-soft)]">
+    <div className="my-2.5 first:mt-1 select-none" dir="rtl">
+      <div className="relative rounded-md border border-[var(--mushaf-gold)]/55 bg-gradient-to-r from-[var(--mushaf-gold-soft)]/30 via-[var(--mushaf-paper-edge)] to-[var(--mushaf-gold-soft)]/30 px-4 py-1.5 text-center shadow-[inset_0_0_0_2px_var(--mushaf-paper),inset_0_0_0_3px_var(--mushaf-gold-soft)]">
         <div className="flex items-center justify-center gap-3">
           <span className="text-[var(--mushaf-gold)] text-xs hidden sm:inline" aria-hidden="true">
             ۞
@@ -70,7 +71,7 @@ function SurahCartouche({ surah }: { surah?: Surah }) {
 
       {surah.bismillah_pre && (
         <p
-          className="font-quran text-center text-[var(--mushaf-ink)] mt-2.5 mb-1.5"
+          className="font-quran text-center text-[var(--mushaf-ink)] mt-2 mb-1"
           style={{ fontSize: '1.35em' }}
         >
           بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
@@ -84,6 +85,7 @@ export function QuranText({
   pageData,
   surahsById,
   settings,
+  isFullscreen = false,
   activeVerseKey,
   activeWordPosition,
   selectedVerseKey,
@@ -93,6 +95,14 @@ export function QuranText({
   onSelectVerse,
 }: QuranTextProps) {
   const isIlluminatedOpening = pageData.pageNumber <= 2;
+  const totalWordsOnPage = pageData.verses.reduce(
+    (sum, v) => sum + (v.words?.length ?? 0),
+    0,
+  );
+  const isShortPage = isIlluminatedOpening || totalWordsOnPage <= 75;
+  const effectiveArabicFontSize = isFullscreen
+    ? Math.min(40, Math.round(settings.arabicFontSize * 1.1))
+    : settings.arabicFontSize;
   const bookmarkedKeys = new Set(bookmarks.map((b) => b.verseKey).filter(Boolean));
 
   const renderContent = () => {
@@ -117,7 +127,7 @@ export function QuranText({
                   isSelected={isVerseInSelection(verse, selectedVerseKey, selectedRange)}
                   isBookmarked={bookmarkedKeys.has(verse.verse_key)}
                   hifzStatus={hifzVersesMap?.[verse.verse_key]?.status}
-                  arabicFontSize={settings.arabicFontSize}
+                  arabicFontSize={effectiveArabicFontSize}
                   lineHeightScale={settings.lineHeightScale}
                   onSelectVerse={onSelectVerse}
                 />
@@ -142,7 +152,7 @@ export function QuranText({
     }
 
     return (
-      <div className={isIlluminatedOpening ? 'flex flex-col justify-center min-h-full py-2' : ''}>
+      <div className={isShortPage ? 'flex flex-col justify-center min-h-full py-2' : 'py-1'}>
         {blocks.map((block, idx) => (
           <div key={`${block.surahId}-${idx}`}>
             {block.startsSurah && <SurahCartouche surah={surahsById[block.surahId]} />}
@@ -152,9 +162,9 @@ export function QuranText({
                 isIlluminatedOpening ? 'text-center' : 'text-justify'
               }`}
               style={{
-                fontSize: `${settings.arabicFontSize}px`,
+                fontSize: `${effectiveArabicFontSize}px`,
                 lineHeight: settings.lineHeightScale,
-                textAlignLast: isIlluminatedOpening ? 'center' : 'center',
+                textAlignLast: 'center',
               }}
             >
               {block.verses.map((verse) => (
@@ -171,7 +181,7 @@ export function QuranText({
                   isSelected={isVerseInSelection(verse, selectedVerseKey, selectedRange)}
                   isBookmarked={bookmarkedKeys.has(verse.verse_key)}
                   hifzStatus={hifzVersesMap?.[verse.verse_key]?.status}
-                  arabicFontSize={settings.arabicFontSize}
+                  arabicFontSize={effectiveArabicFontSize}
                   lineHeightScale={settings.lineHeightScale}
                   onSelectVerse={onSelectVerse}
                 />

@@ -18,6 +18,7 @@ interface MushafPageProps {
   error?: string | null;
   surahsById: Record<number, Surah>;
   settings: ReadingSettings;
+  isFullscreen?: boolean;
   activeVerseKey: string | null;
   activeWordPosition: number | null;
   selectedVerseKey: string | null;
@@ -42,6 +43,7 @@ export function MushafPage({
   error,
   surahsById,
   settings,
+  isFullscreen = false,
   activeVerseKey,
   activeWordPosition,
   selectedVerseKey,
@@ -103,7 +105,7 @@ export function MushafPage({
       />
 
       {/* Outer Ornamental Hairline Page Frame */}
-      <div className="relative z-0 flex flex-col flex-1 min-h-0 m-1.5 sm:m-2.5 border border-[var(--mushaf-gold-soft)] rounded-md px-2.5 sm:px-4 py-1.5 sm:py-2">
+      <div className="relative z-0 flex flex-col flex-1 min-h-0 m-1 sm:m-2 border border-[var(--mushaf-gold-soft)] rounded-md px-2.5 sm:px-5 py-1.5 sm:py-2">
         {/* Page Header Metadata */}
         <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-[var(--mushaf-border)] text-[11px] sm:text-xs text-[var(--mushaf-ink-muted)] shrink-0">
           <div className="flex items-center gap-1.5 truncate">
@@ -139,6 +141,7 @@ export function MushafPage({
               pageData={pageData}
               surahsById={surahsById}
               settings={settings}
+              isFullscreen={isFullscreen}
               activeVerseKey={activeVerseKey}
               activeWordPosition={activeWordPosition}
               selectedVerseKey={selectedVerseKey}
@@ -210,7 +213,7 @@ export function MushafPage({
               ·
             </span>
             <span className="text-[11px] text-[var(--mushaf-ink-muted)]">
-              Page {pageNumber}
+              {pageNumber}
             </span>
           </div>
 

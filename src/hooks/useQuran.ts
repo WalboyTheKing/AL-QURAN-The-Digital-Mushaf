@@ -25,7 +25,7 @@ const LAST_READ_KEY = 'mushaf_last_read_v1';
 const RECENT_READS_KEY = 'mushaf_recent_reads_v1';
 const SETTINGS_KEY = 'mushaf_settings_v1';
 
-const DEFAULT_SETTINGS: ReadingSettings = {
+export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   theme: 'day',
   brightness: 100,
   readingMode: 'arabic',
@@ -34,6 +34,70 @@ const DEFAULT_SETTINGS: ReadingSettings = {
   lineHeightScale: 2.0,
   translationIds: [136],
 };
+
+function sanitizeSettings(raw: Partial<ReadingSettings> | null | undefined): ReadingSettings {
+  const src = raw ?? {};
+  const theme =
+    src.theme === 'day' || src.theme === 'sepia' || src.theme === 'night'
+      ? src.theme
+      : DEFAULT_READING_SETTINGS.theme;
+  const readingMode =
+    src.readingMode === 'arabic' || src.readingMode === 'translation'
+      ? src.readingMode
+      : DEFAULT_READING_SETTINGS.readingMode;
+  const brightnessNum = Number(src.brightness);
+  const brightness = Number.isFinite(brightnessNum)
+    ? Math.max(65, Math.min(110, Math.round(brightnessNum)))
+    : DEFAULT_READING_SETTINGS.brightness;
+  const fontSizeNum = Number(src.arabicFontSize);
+  const arabicFontSize = Number.isFinite(fontSizeNum)
+    ? Math.max(18, Math.min(38, Math.round(fontSizeNum)))
+    : DEFAULT_READING_SETTINGS.arabicFontSize;
+  const lineHeightNum = Number(src.lineHeightScale);
+  const lineHeightScale = Number.isFinite(lineHeightNum)
+    ? Math.max(1.6, Math.min(2.5, Math.round(lineHeightNum * 10) / 10))
+    : DEFAULT_READING_SETTINGS.lineHeightScale;
+  const showVerseNumbers =
+    typeof src.showVerseNumbers === 'boolean'
+      ? src.showVerseNumbers
+      : DEFAULT_READING_SETTINGS.showVerseNumbers;
+  const validTranslationIds = Array.isArray(src.translationIds)
+    ? src.translationIds.filter((id): id is number => typeof id === 'number' && Number.isFinite(id))
+    : [];
+  const translationIds =
+    validTranslationIds.length > 0
+      ? Array.from(new Set(validTranslationIds))
+      : DEFAULT_READING_SETTINGS.translationIds;
+
+  return {
+    theme,
+    brightness,
+    readingMode,
+    showVerseNumbers,
+    arabicFontSize,
+    lineHeightScale,
+    translationIds,
+  };
+}
+
+function applyThemeClasses(theme: ReadingSettings['theme']): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.classList.remove('theme-sepia', 'theme-night', 'dark');
+  if (theme === 'sepia') {
+    root.classList.add('theme-sepia');
+  } else if (theme === 'night') {
+    root.classList.add('theme-night', 'dark');
+  }
+}
+
+function persistSettingsToStorage(next: ReadingSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -76,13 +140,14 @@ export function useQuran() {
     readStorage<BookmarkItem[]>(BOOKMARKS_KEY, []),
   );
 
-  const [settings, setSettings] = useState<ReadingSettings>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...readStorage<Partial<ReadingSettings>>(SETTINGS_KEY, {}),
-  }));
+  const [settings, setSettings] = useState<ReadingSettings>(() =>
+    sanitizeSettings(readStorage<Partial<ReadingSettings>>(SETTINGS_KEY, {})),
+  );
 
   const surahsRef = useRef<Surah[]>([]);
   surahsRef.current = surahs;
+  const lastReadRef = useRef<LastReadPosition | null>(lastRead);
+  lastReadRef.current = lastRead;
 
   // Responsive desktop/wide-tablet 2-page spread vs mobile/narrow-tablet 1-page view
   useEffect(() => {
@@ -93,20 +158,10 @@ export function useQuran() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Sync theme classes to <html>
+  // Sync theme classes & persistence to <html> and localStorage
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove('theme-sepia', 'theme-night', 'dark');
-    if (settings.theme === 'sepia') {
-      root.classList.add('theme-sepia');
-    } else if (settings.theme === 'night') {
-      root.classList.add('theme-night', 'dark');
-    }
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch {
-      // Ignore storage quota errors
-    }
+    applyThemeClasses(settings.theme);
+    persistSettingsToStorage(settings);
   }, [settings]);
 
   // Persist bookmarks
@@ -212,6 +267,7 @@ export function useQuran() {
         updatedAt: Date.now(),
       };
 
+      lastReadRef.current = entry;
       setLastRead(entry);
       try {
         localStorage.setItem(LAST_READ_KEY, JSON.stringify(entry));
@@ -238,11 +294,33 @@ export function useQuran() {
     [pagesMap],
   );
 
-  // Persist last read position whenever currentPage or its data updates
+  // Persist last read position when navigating to a page that doesn't already have an exact verse recorded
   useEffect(() => {
     const pageData = pagesMap[currentPage];
     const firstVerse = pageData?.verses[0];
     if (!firstVerse) return;
+
+    const existing = lastReadRef.current;
+    if (!existing && currentPage === 1) {
+      return;
+    }
+
+    if (
+      existing &&
+      existing.verseKey &&
+      (existing.pageNumber === currentPage ||
+        (isSpreadMode &&
+          (() => {
+            const spread = getSpreadPages(currentPage);
+            return (
+              existing.pageNumber === spread.leftPage ||
+              existing.pageNumber === spread.rightPage
+            );
+          })()))
+    ) {
+      return;
+    }
+
     const surahId = parseVerseKey(firstVerse.verse_key).surahId;
     const nextLastRead: LastReadPosition = {
       pageNumber: currentPage,
@@ -250,6 +328,7 @@ export function useQuran() {
       verseKey: firstVerse.verse_key,
       updatedAt: Date.now(),
     };
+    lastReadRef.current = nextLastRead;
     setLastRead(nextLastRead);
     try {
       localStorage.setItem(LAST_READ_KEY, JSON.stringify(nextLastRead));
@@ -268,7 +347,7 @@ export function useQuran() {
       }
       return next;
     });
-  }, [currentPage, pagesMap]);
+  }, [currentPage, isSpreadMode, pagesMap]);
 
   const goToPage = useCallback((page: number) => {
     const clamped = clampPage(page);
@@ -299,10 +378,12 @@ export function useQuran() {
     (surahId: number) => {
       const found = surahsRef.current.find((s) => s.id === surahId);
       if (found) {
-        goToPage(found.pages[0]);
+        const startPage = found.pages[0];
+        goToPage(startPage);
+        recordRecentRead(startPage, `${surahId}:1`, surahId);
       }
     },
-    [goToPage],
+    [goToPage, recordRecentRead],
   );
 
   const goToJuz = useCallback(
@@ -374,7 +455,19 @@ export function useQuran() {
   }, []);
 
   const updateSettings = useCallback((patch: Partial<ReadingSettings>) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
+    setSettings((prev) => {
+      const next = sanitizeSettings({ ...prev, ...patch });
+      applyThemeClasses(next.theme);
+      persistSettingsToStorage(next);
+      return next;
+    });
+  }, []);
+
+  const resetSettings = useCallback(() => {
+    const next = { ...DEFAULT_READING_SETTINGS };
+    applyThemeClasses(next.theme);
+    persistSettingsToStorage(next);
+    setSettings(next);
   }, []);
 
   const surahsById = useMemo(() => {
@@ -410,5 +503,6 @@ export function useQuran() {
     togglePageBookmark,
     removeBookmark,
     updateSettings,
+    resetSettings,
   };
 }

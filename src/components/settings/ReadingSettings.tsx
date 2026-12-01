@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react';
 import {
-  CheckCircle2,
+  Check,
   Maximize2,
   Minimize2,
-  Smartphone,
+  RotateCcw,
   Volume2,
   X,
 } from 'lucide-react';
+import { DEFAULT_READING_SETTINGS } from '../../hooks/useQuran';
 import { AVAILABLE_TRANSLATIONS } from '../../services/quranApi';
 import type { ReadingSettings as ReadingSettingsType } from '../../types/quran';
 import { ThemeSelector } from './ThemeSelector';
@@ -17,10 +19,25 @@ interface ReadingSettingsProps {
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
   onUpdateSettings: (patch: Partial<ReadingSettingsType>) => void;
+  onResetSettings: () => void;
   activeReciterName?: string;
   activeReciterOfflineCount: number;
   onOpenVoiceManager: () => void;
-  onOpenInstallGuide: () => void;
+}
+
+function areSettingsDefault(settings: ReadingSettingsType): boolean {
+  return (
+    settings.theme === DEFAULT_READING_SETTINGS.theme &&
+    settings.brightness === DEFAULT_READING_SETTINGS.brightness &&
+    settings.readingMode === DEFAULT_READING_SETTINGS.readingMode &&
+    settings.showVerseNumbers === DEFAULT_READING_SETTINGS.showVerseNumbers &&
+    settings.arabicFontSize === DEFAULT_READING_SETTINGS.arabicFontSize &&
+    Math.abs(settings.lineHeightScale - DEFAULT_READING_SETTINGS.lineHeightScale) < 0.01 &&
+    settings.translationIds.length === DEFAULT_READING_SETTINGS.translationIds.length &&
+    settings.translationIds.every(
+      (id, idx) => id === DEFAULT_READING_SETTINGS.translationIds[idx],
+    )
+  );
 }
 
 export function ReadingSettings({
@@ -30,12 +47,28 @@ export function ReadingSettings({
   isFullscreen,
   onToggleFullscreen,
   onUpdateSettings,
+  onResetSettings,
   activeReciterName,
   activeReciterOfflineCount,
   onOpenVoiceManager,
-  onOpenInstallGuide,
 }: ReadingSettingsProps) {
+  const [justReset, setJustReset] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setJustReset(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!justReset) return;
+    const timer = window.setTimeout(() => setJustReset(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [justReset]);
+
   if (!isOpen) return null;
+
+  const isDefault = areSettingsDefault(settings);
 
   const toggleTranslation = (id: number) => {
     const exists = settings.translationIds.includes(id);
@@ -45,6 +78,11 @@ export function ReadingSettings({
     onUpdateSettings({
       translationIds: next.length > 0 ? next : [id],
     });
+  };
+
+  const handleReset = () => {
+    onResetSettings();
+    setJustReset(true);
   };
 
   return (
@@ -142,9 +180,16 @@ export function ReadingSettings({
 
           {/* Translations selection */}
           <div>
-            <span className="block text-xs font-medium text-[var(--mushaf-ink-muted)] mb-2">
-              Traductions disponibles (hors-ligne)
-            </span>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-medium text-[var(--mushaf-ink-muted)]">
+                Traductions
+              </span>
+              {settings.readingMode === 'arabic' && (
+                <span className="text-[11px] text-[var(--mushaf-ink-muted)]">
+                  Actif en mode « Arabe + Traduction »
+                </span>
+              )}
+            </div>
             <div className="space-y-2">
               {AVAILABLE_TRANSLATIONS.map((tr) => {
                 const checked = settings.translationIds.includes(tr.id);
@@ -258,13 +303,8 @@ export function ReadingSettings({
             </button>
           </div>
 
-          {/* Offline Status & Audio Voices Manager */}
-          <div className="pt-4 border-t border-[var(--mushaf-border)] space-y-3">
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] text-xs font-medium">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>604 pages & traductions incluses hors-ligne</span>
-            </div>
-
+          {/* Audio Voices Manager & Reset Defaults */}
+          <div className="pt-4 border-t border-[var(--mushaf-border)] space-y-2.5">
             <button
               type="button"
               onClick={() => {
@@ -286,14 +326,27 @@ export function ReadingSettings({
 
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                onOpenInstallGuide();
-              }}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[var(--mushaf-border)] hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] cursor-pointer"
+              onClick={handleReset}
+              disabled={isDefault && !justReset}
+              className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                justReset
+                  ? 'border-[var(--mushaf-emerald)]/40 bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] cursor-default'
+                  : isDefault
+                    ? 'border-[var(--mushaf-border)]/60 text-[var(--mushaf-ink-muted)]/60 cursor-not-allowed'
+                    : 'border-[var(--mushaf-border)] hover:bg-[var(--mushaf-paper-edge)] text-[var(--mushaf-ink)] cursor-pointer'
+              }`}
             >
-              <Smartphone className="w-4 h-4 text-[var(--mushaf-emerald)]" />
-              <span>Installer (APK, iPhone, Tablette, PC)</span>
+              {justReset ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Paramètres réinitialisés par défaut</span>
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Réinitialiser par défaut</span>
+                </>
+              )}
             </button>
           </div>
         </div>

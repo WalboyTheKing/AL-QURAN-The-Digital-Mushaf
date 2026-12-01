@@ -29,6 +29,7 @@ import { usePageFlipController } from './PageFlipController';
 interface MushafBookProps {
   currentPage: number;
   isSpreadMode: boolean;
+  isFullscreen?: boolean;
   justOpened: boolean;
   pagesMap: Record<number, MushafPageData>;
   loadingPages: Record<number, boolean>;
@@ -80,6 +81,7 @@ const SPREAD_ASPECT = SINGLE_PAGE_ASPECT * 2; // Two pages side-by-side
 export function MushafBook({
   currentPage,
   isSpreadMode,
+  isFullscreen = false,
   justOpened,
   pagesMap,
   loadingPages,
@@ -121,20 +123,6 @@ export function MushafBook({
       }
     };
   }, []);
-
-  useEffect(() => {
-    const onAppBack = (e: Event) => {
-      if (selectedVerse || isPickingRangeEnd) {
-        e.preventDefault();
-        setSelectedVerse(null);
-        setSelectedRange(null);
-        setIsPickingRangeEnd(false);
-        onSelectedVerseChange?.(null);
-      }
-    };
-    window.addEventListener('alquran:back', onAppBack);
-    return () => window.removeEventListener('alquran:back', onAppBack);
-  }, [selectedVerse, isPickingRangeEnd, onSelectedVerseChange]);
 
   const toggleSelectVerse = (verse: QuranVerse | null) => {
     setGoalFeedback(null);
@@ -259,7 +247,7 @@ export function MushafBook({
     }
   }, [defaultRepeatCount]);
 
-  // Measure available central viewport and size the Mushaf proportionally with 3D headroom
+  // Measure available central viewport and size the Mushaf to fill reading space cleanly without dead voids
   useEffect(() => {
     const el = measureRef.current;
     if (!el) return;
@@ -269,19 +257,30 @@ export function MushafBook({
       const availW = Math.max(260, rect.width);
       const availH = Math.max(280, rect.height);
 
-      // Reserve horizontal space on desktop/landscape tablet for side buttons and vertical margin for 3D leaf lift
       const useSpread = isSpreadMode && availW >= 880;
-      const sideButtonsReserve = availW >= 768 ? 108 : 0;
+      const sideButtonsReserve = availW >= 768 ? (isFullscreen ? 84 : 96) : 0;
       const maxW = Math.max(240, availW - sideButtonsReserve);
-      const maxH = Math.max(260, availH - 20);
+      const maxH = Math.max(260, availH - (isFullscreen ? 8 : 14));
 
-      const targetAspect = useSpread ? SPREAD_ASPECT : SINGLE_PAGE_ASPECT;
+      let width: number;
+      let height: number;
 
-      let height = maxH;
-      let width = height * targetAspect;
-      if (width > maxW) {
+      if (useSpread) {
+        const maxSpreadAspect = isFullscreen ? 1.84 : 1.62;
+        height = maxH;
+        width = Math.min(maxW, Math.round(height * maxSpreadAspect));
+        if (width < maxH * 1.15 && maxW < maxH * 1.15) {
+          width = maxW;
+          height = Math.min(maxH, Math.round(width / SPREAD_ASPECT));
+        }
+      } else if (availW < 640) {
+        // Mobile portrait: fill full width and full height without awkward empty margins
         width = maxW;
-        height = width / targetAspect;
+        height = maxH;
+      } else {
+        // Narrow tablet single page: generous height & balanced width
+        height = maxH;
+        width = Math.min(maxW, Math.round(height * (isFullscreen ? 0.92 : 0.84)));
       }
 
       setBookDimensions({
@@ -295,7 +294,7 @@ export function MushafBook({
     const observer = new ResizeObserver(computeSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [isSpreadMode]);
+  }, [isSpreadMode, isFullscreen]);
 
   const effectiveSpreadMode = bookDimensions.canFitSpread;
 
@@ -391,6 +390,7 @@ export function MushafBook({
       error: pageError,
       surahsById,
       settings,
+      isFullscreen,
       activeVerseKey,
       activeWordPosition,
       selectedVerseKey: selectedVerse?.verse_key ?? null,
@@ -588,6 +588,7 @@ export function MushafBook({
                   error={pageError}
                   surahsById={surahsById}
                   settings={settings}
+                  isFullscreen={isFullscreen}
                   activeVerseKey={activeVerseKey}
                   activeWordPosition={activeWordPosition}
                   selectedVerseKey={selectedVerse?.verse_key ?? null}
@@ -626,6 +627,7 @@ export function MushafBook({
                 error={pageError}
                 surahsById={surahsById}
                 settings={settings}
+                isFullscreen={isFullscreen}
                 activeVerseKey={activeVerseKey}
                 activeWordPosition={activeWordPosition}
                 selectedVerseKey={selectedVerse?.verse_key ?? null}
@@ -700,29 +702,25 @@ export function MushafBook({
         </button>
       </div>
 
-      {/* Mobile Edge Turn Buttons */}
-      <div className="md:hidden pointer-events-none absolute inset-x-3 bottom-2 flex items-center justify-between z-40">
-        <button
-          type="button"
-          onClick={() => triggerFlip('next')}
-          disabled={!canGoNext || isFlipping}
-          aria-label="Page suivante"
-          className="pointer-events-auto inline-flex items-center gap-1 px-3 py-2 rounded-full border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/92 backdrop-blur-sm text-xs font-medium text-[var(--mushaf-ink)] shadow-md disabled:opacity-30 cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          <span>Suiv.</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => triggerFlip('prev')}
-          disabled={!canGoPrev || isFlipping}
-          aria-label="Page précédente"
-          className="pointer-events-auto inline-flex items-center gap-1 px-3 py-2 rounded-full border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/92 backdrop-blur-sm text-xs font-medium text-[var(--mushaf-ink)] shadow-md disabled:opacity-30 cursor-pointer"
-        >
-          <span>Préc.</span>
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      {/* Mobile Edge Turn Tabs (mid-edge so they never cover page footer or corner curls) */}
+      <button
+        type="button"
+        onClick={() => triggerFlip('next')}
+        disabled={!canGoNext || isFlipping}
+        aria-label="Page suivante"
+        className="md:hidden absolute left-0.5 top-1/2 -translate-y-1/2 z-35 inline-flex items-center justify-center w-7 h-12 rounded-r-lg border border-l-0 border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/85 backdrop-blur-sm text-[var(--mushaf-ink)] shadow-sm disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
+      >
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => triggerFlip('prev')}
+        disabled={!canGoPrev || isFlipping}
+        aria-label="Page précédente"
+        className="md:hidden absolute right-0.5 top-1/2 -translate-y-1/2 z-35 inline-flex items-center justify-center w-7 h-12 rounded-l-lg border border-r-0 border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/85 backdrop-blur-sm text-[var(--mushaf-ink)] shadow-sm disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
+      >
+        <ChevronRight className="w-4 h-4" />
+      </button>
 
       {/* Selected Verse / Multi-Verse Quick Action Bar */}
       {selectedVerse && selectedParsed && (() => {

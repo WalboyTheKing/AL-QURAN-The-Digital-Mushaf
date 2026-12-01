@@ -1,28 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  ArrowLeft,
   BookMarked,
-  BookOpen,
   Compass,
   Maximize2,
   Minimize2,
   Moon,
   SlidersHorizontal,
   Sun,
+  Volume2,
 } from 'lucide-react';
 import { HifzPanel } from './components/audio/HifzPanel';
 import { QuranAudioPlayer } from './components/audio/QuranAudioPlayer';
 import { VoiceManagerModal } from './components/audio/VoiceManagerModal';
 import { MushafBook } from './components/mushaf/MushafBook';
 import { MushafHome } from './components/mushaf/MushafHome';
-import { NavigationDrawer } from './components/navigation/NavigationDrawer';
+import { NavigationDrawer, type NavTab } from './components/navigation/NavigationDrawer';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
-import { PWAInstallGuideModal } from './components/pwa/PWAInstallButton';
 import { ReadingSettings } from './components/settings/ReadingSettings';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useHifzProgress } from './hooks/useHifzProgress';
 import { useOfflineAudio } from './hooks/useOfflineAudio';
 import { useQuran } from './hooks/useQuran';
+import { DEFAULT_MISHARY_RECITER } from './services/audioService';
 import type { QuranVerse } from './types/quran';
 import {
   clampPage,
@@ -57,16 +58,25 @@ export default function App() {
     togglePageBookmark,
     removeBookmark,
     updateSettings,
+    resetSettings,
   } = useQuran();
 
   const [isBookOpen, setIsBookOpen] = useState(false);
   const [justOpened, setJustOpened] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const [navDrawerTab, setNavDrawerTab] = useState<NavTab>('surahs');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hifzPanelOpen, setHifzPanelOpen] = useState(false);
   const [voiceManagerOpen, setVoiceManagerOpen] = useState(false);
-  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showAudioInFullscreen, setShowAudioInFullscreen] = useState(() => {
+    try {
+      const saved = localStorage.getItem('mushaf_fullscreen_audio_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [exitHintVisible, setExitHintVisible] = useState(false);
   const [quickPageInput, setQuickPageInput] = useState(String(currentPage));
   const [requestedVerseKey, setRequestedVerseKey] = useState<string | null>(null);
@@ -76,11 +86,12 @@ export default function App() {
     verseKey: string;
   } | null>(null);
 
-  const pageHistoryRef = useRef<number[]>([]);
-  const prevBookPageRef = useRef<number>(currentPage);
-  const isPoppingHistoryRef = useRef(false);
+  const closingViaUiRef = useRef(false);
   const lastBackPressAtRef = useRef(0);
   const exitHintTimerRef = useRef<number | null>(null);
+  const notifySurahDownloadedRef = useRef<
+    ((reciterId: string, surahId: number) => void) | null
+  >(null);
 
   useEffect(() => {
     setQuickPageInput(String(currentPage));
@@ -106,6 +117,14 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, [applyNativeImmersive]);
 
+  const exitFullscreenCleanly = useCallback(() => {
+    setIsFullscreen(false);
+    applyNativeImmersive(false);
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  }, [applyNativeImmersive]);
+
   const handleToggleFullscreen = useCallback(() => {
     setIsFullscreen((prev) => {
       const next = !prev;
@@ -121,20 +140,83 @@ export default function App() {
     });
   }, [applyNativeImmersive]);
 
+  const pushMushafHistoryState = useCallback(() => {
+    try {
+      if (window.history.state?.view !== 'mushaf') {
+        window.history.pushState({ view: 'mushaf' }, '');
+      }
+    } catch {
+      // Ignore history restrictions in sandboxed frames
+    }
+  }, []);
+
+  const handleOpenBookAt = useCallback(
+    (page: number, verseKey?: string) => {
+      const clamped = clampPage(page);
+      setPendingPlayVerse(null);
+      setRequestedVerseKey(verseKey ?? null);
+      goToPage(clamped);
+      setJustOpened(true);
+      setIsBookOpen(true);
+      pushMushafHistoryState();
+    },
+    [goToPage, pushMushafHistoryState],
+  );
+
+  const handleOpenSurah = useCallback(
+    (surahId: number) => {
+      setPendingPlayVerse(null);
+      setRequestedVerseKey(null);
+      goToSurah(surahId);
+      setJustOpened(true);
+      setIsBookOpen(true);
+      pushMushafHistoryState();
+    },
+    [goToSurah, pushMushafHistoryState],
+  );
+
+  const handleCloseToHome = useCallback(
+    (fromPopstate = false) => {
+      exitFullscreenCleanly();
+      setIsBookOpen(false);
+      setJustOpened(false);
+
+      if (!fromPopstate) {
+        try {
+          if (window.history.state?.view === 'mushaf') {
+            closingViaUiRef.current = true;
+            window.history.back();
+          }
+        } catch {
+          // Ignore history restrictions
+        }
+      }
+    },
+    [exitFullscreenCleanly],
+  );
+
   const handleAudioVersePageRequest = useCallback(
-    (targetPage: number) => {
+    (targetPage: number, verseKey?: string) => {
+      if (verseKey) {
+        recordRecentRead(targetPage, verseKey, parseVerseKey(verseKey).surahId);
+      }
       if (!isBookOpen) {
         setIsBookOpen(true);
+        pushMushafHistoryState();
       }
       if (!isPageVisibleInSpread(targetPage, currentPage, isSpreadMode)) {
         goToPage(targetPage);
       }
     },
-    [isBookOpen, currentPage, isSpreadMode, goToPage],
+    [isBookOpen, currentPage, isSpreadMode, goToPage, pushMushafHistoryState, recordRecentRead],
   );
 
   const hifzProgress = useHifzProgress(surahs);
-  const offlineAudio = useOfflineAudio();
+  const offlineAudio = useOfflineAudio({
+    onSurahDownloaded: (reciterId, surahId) => {
+      notifySurahDownloadedRef.current?.(reciterId, surahId);
+    },
+  });
 
   const audio = useAudioPlayer({
     onVersePageRequest: handleAudioVersePageRequest,
@@ -142,63 +224,54 @@ export default function App() {
     onHifzSessionCompleted: hifzProgress.recordSessionCompleted,
   });
 
-  const handleOpenBookAt = useCallback(
-    (page: number) => {
-      const clamped = clampPage(page);
-      pageHistoryRef.current = [];
-      prevBookPageRef.current = clamped;
-      goToPage(clamped);
-      setJustOpened(true);
-      setIsBookOpen(true);
-    },
-    [goToPage],
-  );
+  notifySurahDownloadedRef.current = audio.notifySurahDownloaded;
 
-  const handleOpenSurah = useCallback(
+  const handleDownloadSurahWithActiveReciter = useCallback(
     (surahId: number) => {
-      pageHistoryRef.current = [];
-      goToSurah(surahId);
-      setJustOpened(true);
-      setIsBookOpen(true);
+      const targetReciter = audio.activeReciter ?? DEFAULT_MISHARY_RECITER;
+      void offlineAudio.downloadSurah(targetReciter, surahId);
     },
-    [goToSurah],
+    [audio.activeReciter, offlineAudio],
   );
 
-  const handleCloseToHome = useCallback(() => {
-    pageHistoryRef.current = [];
-    setIsBookOpen(false);
-    setJustOpened(false);
-  }, []);
-
-  const prevIsBookOpenRef = useRef(isBookOpen);
-
-  // Track previous Mushaf pages while reading so Android Back returns to prior page before Sourates home
+  // Ensure browser/mobile Back button returns from a Mushaf page directly to the Surah Index
   useEffect(() => {
-    const wasOpen = prevIsBookOpenRef.current;
-    prevIsBookOpenRef.current = isBookOpen;
+    const onPopState = () => {
+      if (closingViaUiRef.current) {
+        closingViaUiRef.current = false;
+        return;
+      }
+      if (voiceManagerOpen) {
+        setVoiceManagerOpen(false);
+        return;
+      }
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      if (hifzPanelOpen) {
+        setHifzPanelOpen(false);
+        return;
+      }
+      if (navDrawerOpen) {
+        setNavDrawerOpen(false);
+        return;
+      }
+      if (isBookOpen) {
+        handleCloseToHome(true);
+      }
+    };
 
-    if (!isBookOpen) {
-      pageHistoryRef.current = [];
-      prevBookPageRef.current = currentPage;
-      return;
-    }
-    if (!wasOpen) {
-      pageHistoryRef.current = [];
-      prevBookPageRef.current = currentPage;
-      return;
-    }
-    if (isPoppingHistoryRef.current) {
-      isPoppingHistoryRef.current = false;
-      prevBookPageRef.current = currentPage;
-      return;
-    }
-    const prev = prevBookPageRef.current;
-    if (prev !== currentPage) {
-      const nextStack = [...pageHistoryRef.current.filter((p) => p !== prev), prev];
-      pageHistoryRef.current = nextStack.slice(-8);
-      prevBookPageRef.current = currentPage;
-    }
-  }, [currentPage, isBookOpen]);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [
+    voiceManagerOpen,
+    settingsOpen,
+    hifzPanelOpen,
+    navDrawerOpen,
+    isBookOpen,
+    handleCloseToHome,
+  ]);
 
   // Global Android hardware/gesture Back handler invoked by MainActivity
   useEffect(() => {
@@ -209,10 +282,6 @@ export default function App() {
     win.__handleAppBackButton = () => {
       if (voiceManagerOpen) {
         setVoiceManagerOpen(false);
-        return true;
-      }
-      if (installGuideOpen) {
-        setInstallGuideOpen(false);
         return true;
       }
       if (settingsOpen) {
@@ -234,23 +303,13 @@ export default function App() {
         return true;
       }
 
-      if (isFullscreen || document.fullscreenElement) {
-        setIsFullscreen(false);
-        applyNativeImmersive(false);
-        if (document.fullscreenElement) {
-          void document.exitFullscreen?.().catch(() => {});
-        }
+      if (isBookOpen) {
+        handleCloseToHome();
         return true;
       }
 
-      if (isBookOpen) {
-        const previousPage = pageHistoryRef.current.pop();
-        if (previousPage && previousPage !== currentPage) {
-          isPoppingHistoryRef.current = true;
-          goToPage(previousPage);
-          return true;
-        }
-        handleCloseToHome();
+      if (isFullscreen || document.fullscreenElement) {
+        exitFullscreenCleanly();
         return true;
       }
 
@@ -278,25 +337,25 @@ export default function App() {
     };
   }, [
     voiceManagerOpen,
-    installGuideOpen,
     settingsOpen,
     hifzPanelOpen,
     navDrawerOpen,
     isFullscreen,
     isBookOpen,
-    currentPage,
-    applyNativeImmersive,
-    goToPage,
+    exitFullscreenCleanly,
     handleCloseToHome,
   ]);
 
   const handleNavigateToVerse = useCallback(
     async (surahId: number, verseNumber: number) => {
       setRequestedVerseKey(`${surahId}:${verseNumber}`);
-      if (!isBookOpen) setIsBookOpen(true);
+      if (!isBookOpen) {
+        setIsBookOpen(true);
+        pushMushafHistoryState();
+      }
       await goToVerse(surahId, verseNumber);
     },
-    [isBookOpen, goToVerse],
+    [isBookOpen, goToVerse, pushMushafHistoryState],
   );
 
   const handleSelectedVerseChange = useCallback(
@@ -336,11 +395,19 @@ export default function App() {
     const num = Number(quickPageInput);
     if (Number.isFinite(num) && num >= 1 && num <= TOTAL_MUSHAF_PAGES) {
       goToPage(clampPage(num));
-      if (!isBookOpen) setIsBookOpen(true);
+      if (!isBookOpen) {
+        setIsBookOpen(true);
+        pushMushafHistoryState();
+      }
     } else {
       setQuickPageInput(String(currentPage));
     }
   };
+
+  const openNavDrawerAt = useCallback((tab: NavTab) => {
+    setNavDrawerTab(tab);
+    setNavDrawerOpen(true);
+  }, []);
 
   const currentPageData = pagesMap[currentPage];
   const currentFirstVerse = currentPageData?.verses[0];
@@ -352,175 +419,272 @@ export default function App() {
 
   const isNight = settings.theme === 'night';
 
-  const activeReciterOfflineCount = audio.activeReciter
-    ? offlineAudio.downloadedMap[audio.activeReciter.id]?.length ?? 0
-    : 0;
+  const activeReciterDownloadedSurahs = audio.activeReciter
+    ? offlineAudio.downloadedMap[audio.activeReciter.id] ?? []
+    : [];
+  const activeReciterOfflineCount = activeReciterDownloadedSurahs.length;
 
   return (
     <div className="app-shell">
-      {/* A. HEADER — Masqué en mode plein écran pour une lecture totalement libre */}
-      {!isFullscreen && (
+      {/* A. HEADER — Standard 3-zone bar or ultra-slim fullscreen strip */}
+      {!isFullscreen ? (
         <header className="app-header">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-12 flex items-center justify-between gap-4">
-          {/* Gauche : Logo AL-QURAN + nom secondaire */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isBookOpen) handleCloseToHome();
-            }}
-            className="flex items-baseline gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[var(--mushaf-ink)]">
-              AL-QURAN
-            </span>
-            <span className="hidden sm:inline text-[11px] font-medium text-[var(--mushaf-ink-muted)] tracking-wide">
-              The Digital Mushaf
-            </span>
-          </button>
-
-          {/* Centre : Sourate ouverte · Page X / 604 · Juz Y */}
-          {isBookOpen ? (
-            <div className="hidden md:flex items-center gap-2.5 text-xs text-[var(--mushaf-ink-muted)] min-w-0">
-              <span className="font-medium text-[var(--mushaf-ink)] truncate">
-                {currentSurah
-                  ? `${currentSurah.id}. ${currentSurah.name_simple}`
-                  : 'Mushaf de Médine'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <form
-                onSubmit={handleQuickPageSubmit}
-                className="inline-flex items-center gap-1"
-              >
-                <label htmlFor="topbar-page-input" className="sr-only">
-                  Numéro de page
-                </label>
-                <span>Page</span>
-                <input
-                  id="topbar-page-input"
-                  type="number"
-                  min={1}
-                  max={TOTAL_MUSHAF_PAGES}
-                  value={quickPageInput}
-                  onChange={(e) => setQuickPageInput(e.target.value)}
-                  onBlur={handleQuickPageSubmit}
-                  className="w-12 px-1 py-0.5 rounded border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-center text-xs font-medium text-[var(--mushaf-ink)] tabular-nums"
-                />
-                <span className="tabular-nums">/ {TOTAL_MUSHAF_PAGES}</span>
-              </form>
-              {currentPageData && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums whitespace-nowrap">
-                    Juz {currentPageData.juzNumber}
-                  </span>
-                </>
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-12 flex items-center justify-between gap-4">
+            {/* Zone 1: Back (when reading) + Single-line Wordmark */}
+            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+              {isBookOpen && (
+                <button
+                  type="button"
+                  onClick={() => handleCloseToHome()}
+                  title="Retour à la liste des sourates"
+                  aria-label="Retour à la liste des sourates"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--mushaf-border)] text-xs font-medium text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Sourates</span>
+                </button>
               )}
-            </div>
-          ) : (
-            <div className="hidden md:flex items-center gap-2 text-xs text-[var(--mushaf-ink-muted)]">
-              <span>Mushaf de Médine</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">604 Pages · 114 Sourates</span>
-            </div>
-          )}
 
-          {/* Droite : Sourates · Mode nuit · Plein écran · Installer · Paramètres · Index */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {isBookOpen && (
               <button
                 type="button"
-                onClick={handleCloseToHome}
-                title="Revenir à la liste des sourates"
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => {
+                  if (isBookOpen) handleCloseToHome();
+                }}
+                className={`font-display text-lg sm:text-xl font-semibold tracking-tight text-[var(--mushaf-ink)] whitespace-nowrap shrink-0 ${
+                  isBookOpen ? 'hidden sm:inline cursor-pointer' : 'cursor-default'
+                }`}
               >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Sourates</span>
+                AL-QURAN
               </button>
+            </div>
+
+            {/* Zone 2: Clean Contextual Nav (Home) or Live Page Position (Reading) */}
+            {isBookOpen ? (
+              <div className="hidden md:flex items-center gap-2.5 text-xs text-[var(--mushaf-ink-muted)] min-w-0">
+                <span className="font-medium text-[var(--mushaf-ink)] truncate">
+                  {currentSurah
+                    ? `${currentSurah.id}. ${currentSurah.name_simple}`
+                    : 'Mushaf'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <form
+                  onSubmit={handleQuickPageSubmit}
+                  className="inline-flex items-center gap-1"
+                >
+                  <label htmlFor="topbar-page-input" className="sr-only">
+                    Numéro de page
+                  </label>
+                  <span>Page</span>
+                  <input
+                    id="topbar-page-input"
+                    type="number"
+                    min={1}
+                    max={TOTAL_MUSHAF_PAGES}
+                    value={quickPageInput}
+                    onChange={(e) => setQuickPageInput(e.target.value)}
+                    onBlur={handleQuickPageSubmit}
+                    className="w-12 px-1 py-0.5 rounded border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-center text-xs font-medium text-[var(--mushaf-ink)] tabular-nums"
+                  />
+                  <span className="tabular-nums">/ {TOTAL_MUSHAF_PAGES}</span>
+                </form>
+                {currentPageData && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums whitespace-nowrap">
+                      Juz {currentPageData.juzNumber}
+                    </span>
+                  </>
+                )}
+              </div>
+            ) : (
+              <nav
+                aria-label="Accès rapides"
+                className="hidden md:flex items-center gap-6 text-xs font-medium text-[var(--mushaf-ink-muted)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => openNavDrawerAt('juz')}
+                  className="hover:text-[var(--mushaf-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Juz & Hizb
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openNavDrawerAt('pages')}
+                  className="hover:text-[var(--mushaf-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Pages
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openNavDrawerAt('verse')}
+                  className="hover:text-[var(--mushaf-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Verset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openNavDrawerAt('bookmarks')}
+                  className="hover:text-[var(--mushaf-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Repères{bookmarks.length > 0 ? ` (${bookmarks.length})` : ''}
+                </button>
+              </nav>
             )}
 
+            {/* Zone 3: Essential Tools */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => updateSettings({ theme: isNight ? 'day' : 'night' })}
+                title={isNight ? 'Passer en mode jour' : 'Passer en mode nuit'}
+                aria-label={isNight ? 'Passer en mode jour' : 'Passer en mode nuit'}
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer"
+              >
+                {isNight ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+
+              {isBookOpen && (
+                <button
+                  type="button"
+                  onClick={handleToggleFullscreen}
+                  title="Mode plein écran"
+                  aria-label="Mode plein écran"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                title="Paramètres de lecture"
+                aria-label="Ouvrir les paramètres"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] text-xs font-medium text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Paramètres</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openNavDrawerAt(isBookOpen ? 'surahs' : 'juz')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {bookmarks.length > 0 ? (
+                  <BookMarked className="w-3.5 h-3.5" />
+                ) : (
+                  <Compass className="w-3.5 h-3.5" />
+                )}
+                <span>Index</span>
+              </button>
+            </div>
+          </div>
+        </header>
+      ) : (
+        <div className="shrink-0 z-35 h-9 px-3 sm:px-5 border-b border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/95 backdrop-blur-sm flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleCloseToHome()}
+              title="Retour à la liste des sourates"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Sourates</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-[var(--mushaf-ink-muted)] truncate tabular-nums">
+            <span className="font-medium text-[var(--mushaf-ink)] truncate">
+              {currentSurah ? `${currentSurah.id}. ${currentSurah.name_simple}` : 'Mushaf'}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">
+              p. {currentPage}/{TOTAL_MUSHAF_PAGES}
+            </span>
+            {currentPageData && (
+              <span className="hidden sm:inline whitespace-nowrap">
+                · Juz {currentPageData.juzNumber}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => updateSettings({ theme: isNight ? 'day' : 'night' })}
-              title={isNight ? 'Passer en mode jour' : 'Passer en mode nuit'}
-              aria-label={isNight ? 'Passer en mode jour' : 'Passer en mode nuit'}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer"
+              aria-label={isNight ? 'Mode jour' : 'Mode nuit'}
+              className="inline-flex items-center justify-center w-7 h-7 rounded text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] cursor-pointer"
             >
-              {isNight ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isNight ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setShowAudioInFullscreen((prev) => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem('mushaf_fullscreen_audio_v1', String(next));
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  return next;
+                })
+              }
+              title={showAudioInFullscreen ? 'Masquer le lecteur audio' : 'Afficher le lecteur audio'}
+              aria-label={showAudioInFullscreen ? 'Masquer le lecteur audio' : 'Afficher le lecteur audio'}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                showAudioInFullscreen
+                  ? 'bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)]'
+                  : 'text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)]'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Audio</span>
             </button>
 
             <button
               type="button"
               onClick={handleToggleFullscreen}
-              title={isFullscreen ? 'Quitter le plein écran' : 'Mode plein écran'}
-              aria-label={isFullscreen ? 'Quitter le plein écran' : 'Mode plein écran'}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer"
+              title="Quitter le mode plein écran"
+              aria-label="Quitter le mode plein écran"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] whitespace-nowrap cursor-pointer"
             >
-              {isFullscreen ? (
-                <Minimize2 className="w-4 h-4" />
-              ) : (
-                <Maximize2 className="w-4 h-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              title="Paramètres de lecture et traductions"
-              aria-label="Ouvrir les paramètres"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--mushaf-border)] text-xs font-medium text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Paramètres</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setNavDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {bookmarks.length > 0 ? (
-                <BookMarked className="w-3.5 h-3.5" />
-              ) : (
-                <Compass className="w-3.5 h-3.5" />
-              )}
-              <span>Index</span>
+              <Minimize2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)]" />
+              <span className="hidden sm:inline">Quitter</span>
             </button>
           </div>
         </div>
-        </header>
-      )}
-
-      {isFullscreen && (
-        <button
-          type="button"
-          onClick={handleToggleFullscreen}
-          title="Quitter le mode plein écran"
-          aria-label="Quitter le mode plein écran"
-          className="fixed top-2.5 right-2.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/90 backdrop-blur-sm text-xs font-medium text-[var(--mushaf-ink)] shadow-md hover:bg-[var(--mushaf-paper)] cursor-pointer"
-        >
-          <Minimize2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)]" />
-          <span className="hidden sm:inline">Quitter plein écran</span>
-        </button>
       )}
 
       {/* B. MUSHAF VIEWER — Zone centrale prioritaire, centrée et strictement bornée */}
-      <main className="mushaf-viewport">
+      <main className={`mushaf-viewport ${isFullscreen ? 'is-fullscreen' : ''}`}>
         {!isBookOpen ? (
           <MushafHome
             surahs={surahs}
             surahsLoading={surahsLoading}
             surahsById={surahsById}
             lastRead={lastRead}
-            activeReciterName={audio.activeReciter?.name}
-            activeReciterOfflineCount={activeReciterOfflineCount}
+            activeReciter={audio.activeReciter}
+            downloadedSurahIds={activeReciterDownloadedSurahs}
+            downloadingSingleKey={offlineAudio.downloadingSingleKey}
+            downloadingState={offlineAudio.downloadingState}
+            offlineStatusMessage={offlineAudio.statusMessage}
+            offlineStatusIsError={offlineAudio.statusIsError}
             onSelectSurah={handleOpenSurah}
             onOpenMushaf={handleOpenBookAt}
-            onOpenVoiceManager={() => setVoiceManagerOpen(true)}
+            onDownloadSurah={handleDownloadSurahWithActiveReciter}
+            onCancelDownload={offlineAudio.cancelDownload}
+            onClearOfflineStatus={offlineAudio.clearStatus}
           />
         ) : (
           <MushafBook
             currentPage={currentPage}
             isSpreadMode={isSpreadMode}
+            isFullscreen={isFullscreen}
             justOpened={justOpened}
             pagesMap={pagesMap}
             loadingPages={loadingPages}
@@ -558,7 +722,7 @@ export default function App() {
       </main>
 
       {/* D. AUDIO PLAYER — Lecteur audio fixe en bas dans sa propre zone */}
-      {isBookOpen && (
+      {isBookOpen && (!isFullscreen || showAudioInFullscreen) && (
         <motion.div
           initial={justOpened ? { opacity: 0, y: 10 } : false}
           animate={{ opacity: 1, y: 0 }}
@@ -587,6 +751,14 @@ export default function App() {
             hifzSession={audio.hifzSession}
             sync={audio.sync}
             pendingPlayVerseKey={!audio.isPlaying ? pendingPlayVerse?.verseKey ?? null : null}
+            downloadedSurahIds={activeReciterDownloadedSurahs}
+            downloadingSingleKey={offlineAudio.downloadingSingleKey}
+            downloadingState={offlineAudio.downloadingState}
+            offlineStatusMessage={offlineAudio.statusMessage}
+            offlineStatusIsError={offlineAudio.statusIsError}
+            onDownloadSurah={handleDownloadSurahWithActiveReciter}
+            onCancelDownload={offlineAudio.cancelDownload}
+            onClearOfflineStatus={offlineAudio.clearStatus}
             onPlaySurah={(sId, vNum) => {
               setPendingPlayVerse(null);
               audio.playFromVerse(sId, vNum ?? 1);
@@ -652,12 +824,18 @@ export default function App() {
         onSelectReciter={audio.selectReciter}
         onStartSession={(override, resumeV, resumeRep) => {
           setPendingPlayVerse(null);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
           audio.startHifzSession(override, resumeV, resumeRep);
         }}
         onRepeatVerse={(surahId, verseNum, count) => {
           setPendingPlayVerse(null);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
           audio.repeatSpecificVerse(surahId, verseNum, count);
         }}
         onPauseSession={audio.pauseSession}
@@ -678,6 +856,7 @@ export default function App() {
       {/* Drawers (Index complet & Paramètres de lecture) */}
       <NavigationDrawer
         isOpen={navDrawerOpen}
+        initialTab={navDrawerTab}
         onClose={() => setNavDrawerOpen(false)}
         surahs={surahs}
         surahsById={surahsById}
@@ -695,23 +874,38 @@ export default function App() {
         }}
         onGoToPage={(p) => {
           goToPage(p);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
         }}
         onGoToSurah={(id) => {
           goToSurah(id);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
         }}
         onGoToJuz={async (j) => {
           await goToJuz(j);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
         }}
         onGoToHizb={async (h) => {
           await goToHizb(h);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
         }}
         onGoToRub={async (r) => {
           await goToRub(r);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
         }}
         onGoToVerse={handleNavigateToVerse}
         onPlayVerse={async (s, v) => {
@@ -722,7 +916,10 @@ export default function App() {
         onRemoveBookmark={removeBookmark}
         onResumeHifz={(cfg, resumeV, resumeRep) => {
           setPendingPlayVerse(null);
-          if (!isBookOpen) setIsBookOpen(true);
+          if (!isBookOpen) {
+            setIsBookOpen(true);
+            pushMushafHistoryState();
+          }
           audio.startHifzSession(cfg, resumeV, resumeRep);
         }}
         onOpenHifzPanel={() => setHifzPanelOpen(true)}
@@ -735,10 +932,10 @@ export default function App() {
         isFullscreen={isFullscreen}
         onToggleFullscreen={handleToggleFullscreen}
         onUpdateSettings={updateSettings}
+        onResetSettings={resetSettings}
         activeReciterName={audio.activeReciter?.name}
         activeReciterOfflineCount={activeReciterOfflineCount}
         onOpenVoiceManager={() => setVoiceManagerOpen(true)}
-        onOpenInstallGuide={() => setInstallGuideOpen(true)}
       />
 
       <VoiceManagerModal
@@ -758,12 +955,6 @@ export default function App() {
         onDownloadFullVoice={offlineAudio.downloadFullVoice}
         onCancelDownload={offlineAudio.cancelDownload}
         onDeleteVoiceOffline={offlineAudio.deleteVoiceOffline}
-      />
-
-      <PWAInstallGuideModal
-        isOpen={installGuideOpen}
-        onClose={() => setInstallGuideOpen(false)}
-        onOpenOfflineSettings={() => setVoiceManagerOpen(true)}
       />
 
       <OfflineIndicator />

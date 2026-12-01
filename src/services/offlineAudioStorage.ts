@@ -243,6 +243,10 @@ export async function downloadReciterSurahOffline(
     return;
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Connexion Internet requise pour télécharger cet audio.');
+  }
+
   const playbackMode =
     reciter.playbackMode ??
     (reciter.provider === 'qurancom' ? 'chapter_segments' : 'per_verse');

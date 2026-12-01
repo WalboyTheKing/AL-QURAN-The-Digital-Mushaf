@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   BookOpenCheck,
   Check,
   ChevronDown,
   ChevronUp,
+  Download,
   Loader2,
   Pause,
   Play,
@@ -15,7 +17,10 @@ import {
   Square,
   Volume2,
   VolumeX,
+  WifiOff,
+  X,
 } from 'lucide-react';
+import type { OfflineAudioDownloadProgress } from '../../services/offlineAudioStorage';
 import type { VerseHifzEntry, VerseMemorizationStatus } from '../../types/hifz';
 import type {
   AfterVerseRepeatAction,
@@ -56,6 +61,14 @@ interface QuranAudioPlayerProps {
   hifzSession: HifzSessionState;
   sync: SyncState;
   pendingPlayVerseKey?: string | null;
+  downloadedSurahIds: number[];
+  downloadingSingleKey: string | null;
+  downloadingState: OfflineAudioDownloadProgress | null;
+  offlineStatusMessage: string | null;
+  offlineStatusIsError: boolean;
+  onDownloadSurah: (surahId: number) => void;
+  onCancelDownload: () => void;
+  onClearOfflineStatus: () => void;
   onPlaySurah: (surahId: number, verseNumber?: number) => void;
   onTogglePlayPause: () => void;
   onStop: () => void;
@@ -120,6 +133,14 @@ export function QuranAudioPlayer({
   hifzSession,
   sync,
   pendingPlayVerseKey,
+  downloadedSurahIds,
+  downloadingSingleKey,
+  downloadingState,
+  offlineStatusMessage,
+  offlineStatusIsError,
+  onDownloadSurah,
+  onCancelDownload,
+  onClearOfflineStatus,
   onPlaySurah,
   onTogglePlayPause,
   onStop,
@@ -180,12 +201,22 @@ export function QuranAudioPlayer({
     return () => window.removeEventListener('alquran:back', onAppBack);
   }, [repeatPopoverOpen, mobileExpanded]);
 
-  const displayedSurahId =
-    isPlaying || sync.activeVerseKey ? activeSurahId : currentPageSurahId;
+  const displayedSurahId = isPlaying
+    ? activeSurahId
+    : pendingPlayVerseKey
+      ? parseVerseKey(pendingPlayVerseKey).surahId
+      : currentPageSurahId;
   const activeSurah = surahs.find((s) => s.id === displayedSurahId);
   const currentVerseNumber = sync.activeVerseKey
     ? parseVerseKey(sync.activeVerseKey).verseNumber
     : currentPageFirstVerseNumber;
+
+  const activeReciterId = activeReciter?.id ?? 'qdc:7';
+  const isCurrentSurahDownloaded = downloadedSurahIds.includes(displayedSurahId);
+  const isDownloadingCurrent =
+    downloadingSingleKey === `${activeReciterId}:${displayedSurahId}` ||
+    (downloadingState?.reciterId === activeReciterId &&
+      downloadingState?.currentSurahId === displayedSurahId);
 
   const syncPrecisionLabel =
     activeReciter?.playbackMode === 'full_surah'
@@ -193,6 +224,9 @@ export function QuranAudioPlayer({
       : activeReciter?.syncPrecision === 'word'
         ? 'Mot par mot'
         : 'Verset par verset';
+
+  const bannerMessage = offlineStatusMessage ?? audioError;
+  const bannerIsError = offlineStatusMessage ? offlineStatusIsError : Boolean(audioError);
 
   const showRepeatStrip =
     repeatMode !== 'none' ||
@@ -377,29 +411,97 @@ export function QuranAudioPlayer({
         </div>
       )}
 
+      {/* Shared Mobile & Desktop Offline / Audio Notification Strip */}
+      {bannerMessage && (
+        <div
+          role={bannerIsError ? 'alert' : 'status'}
+          className={`border-b px-3 sm:px-6 py-1.5 text-xs font-medium ${
+            bannerIsError
+              ? 'border-amber-600/35 bg-amber-500/15 text-amber-900 dark:text-amber-200'
+              : 'border-[var(--mushaf-emerald)]/35 bg-[var(--mushaf-emerald-bg)]/80 text-[var(--mushaf-emerald)]'
+          }`}
+        >
+          <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {bannerIsError ? (
+                offlineStatusIsError ? (
+                  <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                )
+              ) : (
+                <Check className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="truncate">{bannerMessage}</span>
+            </div>
+            {offlineStatusMessage && (
+              <button
+                type="button"
+                onClick={onClearOfflineStatus}
+                aria-label="Fermer la notification"
+                className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2">
         {/* Mobile Compact Bar */}
         <div className="flex md:hidden items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={onTogglePlayPause}
-            aria-label={
-              isPlaying
-                ? 'Pause'
-                : pendingPlayVerseKey
+          {isPlaying ? (
+            <button
+              type="button"
+              onClick={onTogglePlayPause}
+              aria-label="Pause"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#0d4a34] text-[#faf6ec] shrink-0 cursor-pointer"
+            >
+              {isBuffering ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Pause className="w-4 h-4" />
+              )}
+            </button>
+          ) : isDownloadingCurrent ? (
+            <button
+              type="button"
+              onClick={onCancelDownload}
+              aria-label="Annuler le téléchargement"
+              title="Annuler le téléchargement"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#9a6f1a] text-[#faf6ec] shrink-0 cursor-pointer"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" />
+            </button>
+          ) : !isCurrentSurahDownloaded ? (
+            <button
+              type="button"
+              onClick={() => onDownloadSurah(displayedSurahId)}
+              aria-label="Télécharger l’audio de cette sourate"
+              title="Télécharger l’audio de cette sourate"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#9a6f1a] hover:bg-[#7d5914] text-[#faf6ec] shrink-0 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onTogglePlayPause}
+              aria-label={
+                pendingPlayVerseKey
                   ? `Lire depuis le verset ${pendingPlayVerseKey}`
                   : 'Lire la récitation'
-            }
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#0d4a34] text-[#faf6ec] shrink-0 cursor-pointer"
-          >
-            {isBuffering ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : isPlaying ? (
-              <Pause className="w-4 h-4" />
-            ) : (
-              <Play className="w-4 h-4 ml-0.5" />
-            )}
-          </button>
+              }
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#0d4a34] text-[#faf6ec] shrink-0 cursor-pointer"
+            >
+              {isBuffering ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Play className="w-4 h-4 ml-0.5" />
+              )}
+            </button>
+          )}
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--mushaf-ink)] truncate">
@@ -416,7 +518,12 @@ export function QuranAudioPlayer({
               )}
             </div>
             <p className="text-[11px] text-[var(--mushaf-ink-muted)] truncate">
-              {activeReciter?.name ?? 'Récitateur'} · {syncPrecisionLabel}
+              {activeReciter?.name ?? 'Mishary Rashid Al-Afasy'} ·{' '}
+              {isDownloadingCurrent
+                ? 'Téléchargement…'
+                : !isCurrentSurahDownloaded
+                  ? 'Audio à télécharger'
+                  : syncPrecisionLabel}
             </p>
           </div>
 
@@ -508,7 +615,13 @@ export function QuranAudioPlayer({
               )}
 
               <div className="hidden xl:flex items-center gap-1.5 text-[11px] text-[var(--mushaf-ink-muted)] whitespace-nowrap">
-                <span>{syncPrecisionLabel}</span>
+                <span>
+                  {isDownloadingCurrent
+                    ? 'Téléchargement…'
+                    : !isCurrentSurahDownloaded
+                      ? 'Audio non téléchargé'
+                      : syncPrecisionLabel}
+                </span>
                 {!isPlaying && pendingPlayVerseKey ? (
                   <>
                     <span aria-hidden="true">·</span>
@@ -541,33 +654,63 @@ export function QuranAudioPlayer({
                 <SkipBack className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={onTogglePlayPause}
-                title={
-                  isPlaying
-                    ? 'Pause'
-                    : pendingPlayVerseKey
+              {isPlaying ? (
+                <button
+                  type="button"
+                  onClick={onTogglePlayPause}
+                  title="Pause"
+                  aria-label="Mettre en pause"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] shadow-sm transition-colors cursor-pointer"
+                >
+                  {isBuffering ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Pause className="w-4 h-4" />
+                  )}
+                </button>
+              ) : isDownloadingCurrent ? (
+                <button
+                  type="button"
+                  onClick={onCancelDownload}
+                  title="Annuler le téléchargement"
+                  aria-label="Annuler le téléchargement"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#9a6f1a] hover:bg-[#7d5914] text-[#faf6ec] shadow-sm transition-colors cursor-pointer"
+                >
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                </button>
+              ) : !isCurrentSurahDownloaded ? (
+                <button
+                  type="button"
+                  onClick={() => onDownloadSurah(displayedSurahId)}
+                  title="Télécharger l’audio de cette sourate"
+                  aria-label="Télécharger l’audio de cette sourate"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#9a6f1a] hover:bg-[#7d5914] text-[#faf6ec] shadow-sm transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onTogglePlayPause}
+                  title={
+                    pendingPlayVerseKey
                       ? `Lire depuis le verset ${pendingPlayVerseKey}`
                       : 'Lecture'
-                }
-                aria-label={
-                  isPlaying
-                    ? 'Mettre en pause'
-                    : pendingPlayVerseKey
+                  }
+                  aria-label={
+                    pendingPlayVerseKey
                       ? `Lire depuis le verset ${pendingPlayVerseKey}`
                       : 'Lire la récitation'
-                }
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] shadow-sm transition-colors cursor-pointer"
-              >
-                {isBuffering ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : isPlaying ? (
-                  <Pause className="w-4 h-4" />
-                ) : (
-                  <Play className="w-4 h-4 ml-0.5" />
-                )}
-              </button>
+                  }
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] shadow-sm transition-colors cursor-pointer"
+                >
+                  {isBuffering ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Play className="w-4 h-4 ml-0.5" />
+                  )}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -698,11 +841,6 @@ export function QuranAudioPlayer({
             />
           </div>
 
-          {audioError && (
-            <p className="text-xs text-red-600 dark:text-red-400 text-center">
-              {audioError}
-            </p>
-          )}
         </div>
       </div>
     </footer>
