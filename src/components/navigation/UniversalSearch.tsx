@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Compass, Hash, Layers, Loader2, Play, Search, Sparkles, X } from 'lucide-react';
 import { searchQuranVerses } from '../../services/quranApi';
 import type { SearchVerseResult, Surah } from '../../types/quran';
-import { parseVerseKey, TOTAL_MUSHAF_PAGES } from '../../utils/quranPagination';
+import {
+  formatQuranDisplayText,
+  parseVerseKey,
+  TOTAL_MUSHAF_PAGES,
+} from '../../utils/quranPagination';
 
 interface UniversalSearchProps {
   query: string;
@@ -405,7 +409,7 @@ export function UniversalSearch({
                             dir="rtl"
                             className="font-quran text-sm text-[var(--mushaf-ink)] truncate"
                           >
-                            {res.textUthmani}
+                            {formatQuranDisplayText(undefined, res.textUthmani)}
                           </p>
                         )}
                         {res.translationText && (

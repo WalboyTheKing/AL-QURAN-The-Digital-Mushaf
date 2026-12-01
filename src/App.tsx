@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   BookMarked,
@@ -13,11 +13,14 @@ import {
 import { HifzPanel } from './components/audio/HifzPanel';
 import { QuranAudioPlayer } from './components/audio/QuranAudioPlayer';
 import { MushafBook } from './components/mushaf/MushafBook';
-import { MushafCover } from './components/mushaf/MushafCover';
+import { MushafHome } from './components/mushaf/MushafHome';
 import { NavigationDrawer } from './components/navigation/NavigationDrawer';
+import { OfflineIndicator } from './components/pwa/OfflineIndicator';
+import { PWAInstallGuideModal } from './components/pwa/PWAInstallButton';
 import { ReadingSettings } from './components/settings/ReadingSettings';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useHifzProgress } from './hooks/useHifzProgress';
+import { useOfflineMushaf } from './hooks/useOfflineMushaf';
 import { useQuran } from './hooks/useQuran';
 import type { QuranVerse } from './types/quran';
 import {
@@ -32,6 +35,7 @@ export default function App() {
     surahs,
     surahsById,
     juzs,
+    surahsLoading,
     currentPage,
     isSpreadMode,
     pagesMap,
@@ -55,13 +59,13 @@ export default function App() {
   } = useQuran();
 
   const [isBookOpen, setIsBookOpen] = useState(false);
-  const [isOpeningCover, setIsOpeningCover] = useState(false);
-  const [openingTargetPage, setOpeningTargetPage] = useState<number | null>(null);
   const [justOpened, setJustOpened] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hifzPanelOpen, setHifzPanelOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [exitHintVisible, setExitHintVisible] = useState(false);
   const [quickPageInput, setQuickPageInput] = useState(String(currentPage));
   const [requestedVerseKey, setRequestedVerseKey] = useState<string | null>(null);
   const [pendingPlayVerse, setPendingPlayVerse] = useState<{
@@ -69,6 +73,12 @@ export default function App() {
     verseNumber: number;
     verseKey: string;
   } | null>(null);
+
+  const pageHistoryRef = useRef<number[]>([]);
+  const prevBookPageRef = useRef<number>(currentPage);
+  const isPoppingHistoryRef = useRef(false);
+  const lastBackPressAtRef = useRef(0);
+  const exitHintTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setQuickPageInput(String(currentPage));
@@ -103,12 +113,20 @@ export default function App() {
   );
 
   const hifzProgress = useHifzProgress(surahs);
+  const offlineMushaf = useOfflineMushaf();
 
   useEffect(() => {
-    if (hifzPanelOpen) {
+    if (hifzPanelOpen || settingsOpen || !isBookOpen) {
       hifzProgress.refreshOfflinePagesCount();
+      void offlineMushaf.refreshCachedPages();
     }
-  }, [hifzPanelOpen, hifzProgress.refreshOfflinePagesCount]);
+  }, [
+    hifzPanelOpen,
+    settingsOpen,
+    isBookOpen,
+    hifzProgress.refreshOfflinePagesCount,
+    offlineMushaf.refreshCachedPages,
+  ]);
 
   const audio = useAudioPlayer({
     onVersePageRequest: handleAudioVersePageRequest,
@@ -118,28 +136,141 @@ export default function App() {
 
   const handleOpenBookAt = useCallback(
     (page: number) => {
-      if (isOpeningCover) return;
       const clamped = clampPage(page);
+      pageHistoryRef.current = [];
+      prevBookPageRef.current = clamped;
       goToPage(clamped);
-      setOpeningTargetPage(clamped);
-      setIsOpeningCover(true);
+      setJustOpened(true);
+      setIsBookOpen(true);
     },
-    [goToPage, isOpeningCover],
+    [goToPage],
   );
 
-  const handleCoverOpenComplete = useCallback(() => {
-    setJustOpened(true);
-    setIsBookOpen(true);
-    setIsOpeningCover(false);
-    setOpeningTargetPage(null);
-  }, []);
+  const handleOpenSurah = useCallback(
+    (surahId: number) => {
+      pageHistoryRef.current = [];
+      goToSurah(surahId);
+      setJustOpened(true);
+      setIsBookOpen(true);
+    },
+    [goToSurah],
+  );
 
-  const handleCloseToCover = useCallback(() => {
+  const handleCloseToHome = useCallback(() => {
+    pageHistoryRef.current = [];
     setIsBookOpen(false);
-    setIsOpeningCover(false);
-    setOpeningTargetPage(null);
     setJustOpened(false);
-  }, []);
+    void offlineMushaf.refreshCachedPages();
+  }, [offlineMushaf.refreshCachedPages]);
+
+  const prevIsBookOpenRef = useRef(isBookOpen);
+
+  // Track previous Mushaf pages while reading so Android Back returns to prior page before Sourates home
+  useEffect(() => {
+    const wasOpen = prevIsBookOpenRef.current;
+    prevIsBookOpenRef.current = isBookOpen;
+
+    if (!isBookOpen) {
+      pageHistoryRef.current = [];
+      prevBookPageRef.current = currentPage;
+      return;
+    }
+    if (!wasOpen) {
+      pageHistoryRef.current = [];
+      prevBookPageRef.current = currentPage;
+      return;
+    }
+    if (isPoppingHistoryRef.current) {
+      isPoppingHistoryRef.current = false;
+      prevBookPageRef.current = currentPage;
+      return;
+    }
+    const prev = prevBookPageRef.current;
+    if (prev !== currentPage) {
+      const nextStack = [...pageHistoryRef.current.filter((p) => p !== prev), prev];
+      pageHistoryRef.current = nextStack.slice(-8);
+      prevBookPageRef.current = currentPage;
+    }
+  }, [currentPage, isBookOpen]);
+
+  // Global Android hardware/gesture Back handler invoked by MainActivity
+  useEffect(() => {
+    const win = window as unknown as {
+      __handleAppBackButton?: () => boolean;
+    };
+
+    win.__handleAppBackButton = () => {
+      if (installGuideOpen) {
+        setInstallGuideOpen(false);
+        return true;
+      }
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return true;
+      }
+      if (hifzPanelOpen) {
+        setHifzPanelOpen(false);
+        return true;
+      }
+      if (navDrawerOpen) {
+        setNavDrawerOpen(false);
+        return true;
+      }
+
+      const backEvent = new CustomEvent('alquran:back', { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) {
+        return true;
+      }
+
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+        return true;
+      }
+
+      if (isBookOpen) {
+        const previousPage = pageHistoryRef.current.pop();
+        if (previousPage && previousPage !== currentPage) {
+          isPoppingHistoryRef.current = true;
+          goToPage(previousPage);
+          return true;
+        }
+        handleCloseToHome();
+        return true;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressAtRef.current < 2000) {
+        return false;
+      }
+
+      lastBackPressAtRef.current = now;
+      setExitHintVisible(true);
+      if (exitHintTimerRef.current !== null) {
+        window.clearTimeout(exitHintTimerRef.current);
+      }
+      exitHintTimerRef.current = window.setTimeout(() => {
+        setExitHintVisible(false);
+      }, 2000);
+      return true;
+    };
+
+    return () => {
+      delete win.__handleAppBackButton;
+      if (exitHintTimerRef.current !== null) {
+        window.clearTimeout(exitHintTimerRef.current);
+      }
+    };
+  }, [
+    installGuideOpen,
+    settingsOpen,
+    hifzPanelOpen,
+    navDrawerOpen,
+    isBookOpen,
+    currentPage,
+    goToPage,
+    handleCloseToHome,
+  ]);
 
   const handleNavigateToVerse = useCallback(
     async (surahId: number, verseNumber: number) => {
@@ -212,7 +343,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              if (isBookOpen) handleCloseToCover();
+              if (isBookOpen) handleCloseToHome();
             }}
             className="flex items-baseline gap-2 whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -270,17 +401,17 @@ export default function App() {
             </div>
           )}
 
-          {/* Droite : Couverture · Mode nuit · Plein écran · Paramètres · Index */}
+          {/* Droite : Sourates · Mode nuit · Plein écran · Installer · Paramètres · Index */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {isBookOpen && (
               <button
                 type="button"
-                onClick={handleCloseToCover}
-                title="Revenir à la couverture"
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={handleCloseToHome}
+                title="Revenir à la liste des sourates"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-md text-xs font-medium text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>Couverture</span>
+                <span>Sourates</span>
               </button>
             )}
 
@@ -338,15 +469,26 @@ export default function App() {
       {/* B. MUSHAF VIEWER — Zone centrale prioritaire, centrée et strictement bornée */}
       <main className="mushaf-viewport">
         {!isBookOpen ? (
-          <MushafCover
-            isOpening={isOpeningCover}
-            targetPage={openingTargetPage ?? 1}
-            targetPageData={pagesMap[openingTargetPage ?? 1]}
-            lastRead={lastRead}
+          <MushafHome
+            surahs={surahs}
+            surahsLoading={surahsLoading}
             surahsById={surahsById}
-            onOpenFresh={() => handleOpenBookAt(1)}
-            onResumeLastRead={() => handleOpenBookAt(lastRead?.pageNumber ?? 1)}
-            onOpenAnimationComplete={handleCoverOpenComplete}
+            lastRead={lastRead}
+            cachedPagesCount={offlineMushaf.cachedPagesCount}
+            isAllOffline={offlineMushaf.isAllOffline}
+            isDownloadingAll={offlineMushaf.isDownloadingAll}
+            downloadingSurahs={offlineMushaf.downloadingSurahs}
+            offlineStatusMessage={offlineMushaf.offlineStatusMessage}
+            isSurahOffline={offlineMushaf.isSurahOffline}
+            onSelectSurah={handleOpenSurah}
+            onOpenMushaf={handleOpenBookAt}
+            onDownloadAll={() => {
+              void offlineMushaf.downloadAllSurahs();
+            }}
+            onCancelDownloadAll={offlineMushaf.cancelBulkDownload}
+            onDownloadSurah={(surah) => {
+              void offlineMushaf.downloadSingleSurah(surah);
+            }}
           />
         ) : (
           <MushafBook
@@ -375,8 +517,15 @@ export default function App() {
               setPendingPlayVerse(null);
               audio.repeatSpecificVerse(surahId, verseNum, count);
             }}
+            onRepeatRange={(surahId, startVerse, endVerse, count, strategy) => {
+              setPendingPlayVerse(null);
+              audio.repeatVerseRange(surahId, startVerse, endVerse, count, strategy);
+            }}
             onSetVerseHifzStatus={hifzProgress.setVerseStatus}
             onAddVerseToHifzGoal={hifzProgress.addVerseToGoal}
+            onSaveHifzGoalRange={(surahId, startVerse, endVerse) => {
+              hifzProgress.saveGoalTarget(surahId, startVerse, endVerse);
+            }}
           />
         )}
       </main>
@@ -559,7 +708,33 @@ export default function App() {
         isFullscreen={isFullscreen}
         onToggleFullscreen={handleToggleFullscreen}
         onUpdateSettings={updateSettings}
+        offlinePagesCount={offlineMushaf.cachedPagesCount}
+        isDownloadingOffline={offlineMushaf.isDownloadingAll}
+        offlineMessage={offlineMushaf.offlineStatusMessage}
+        onStartOfflineDownload={() => {
+          void offlineMushaf.downloadAllSurahs();
+        }}
+        onCancelOfflineDownload={offlineMushaf.cancelBulkDownload}
+        onOpenInstallGuide={() => setInstallGuideOpen(true)}
       />
+
+      <PWAInstallGuideModal
+        isOpen={installGuideOpen}
+        onClose={() => setInstallGuideOpen(false)}
+        onOpenOfflineSettings={() => setSettingsOpen(true)}
+      />
+
+      <OfflineIndicator />
+
+      {exitHintVisible && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-lg bg-[#171412]/90 px-4 py-2 text-xs font-medium text-[#faf6ec] shadow-lg whitespace-nowrap"
+        >
+          Appuyez encore une fois pour quitter
+        </div>
+      )}
     </div>
   );
 }

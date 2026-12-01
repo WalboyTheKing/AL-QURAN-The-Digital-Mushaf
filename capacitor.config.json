@@ -1,0 +1,11 @@
+{
+  "appId": "com.alquran.digitalmushaf",
+  "appName": "AL-QURAN",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#efe9dc"
+  }
+}

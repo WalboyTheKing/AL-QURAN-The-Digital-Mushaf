@@ -736,15 +736,28 @@ export function useAudioPlayer({
         }));
       } else if (repeatModeRef.current === 'range') {
         const cfg = hifzConfigRef.current;
-        const clampedStart = Math.min(verseNumber, cfg.endVerse);
-        setHifzSession((prev) => ({
-          ...prev,
-          status: 'playing',
-          surahId,
-          currentVerseNumber: Math.max(clampedStart, verseNumber),
-          currentRepetition: 1,
-          pauseRemainingSec: 0,
-        }));
+        if (
+          surahId !== cfg.surahId ||
+          verseNumber < cfg.startVerse ||
+          verseNumber > cfg.endVerse
+        ) {
+          repeatModeRef.current = 'none';
+          setRepeatMode('none');
+          setHifzSession((prev) => ({
+            ...prev,
+            status: 'idle',
+            pauseRemainingSec: 0,
+          }));
+        } else {
+          setHifzSession((prev) => ({
+            ...prev,
+            status: 'playing',
+            surahId,
+            currentVerseNumber: verseNumber,
+            currentRepetition: 1,
+            pauseRemainingSec: 0,
+          }));
+        }
       }
 
       void loadAndPlay(reciter, surahId, verseNumber, true);
@@ -1018,6 +1031,67 @@ export function useAudioPlayer({
       void loadAndPlay(reciter, surahId, verseNumber, true);
     },
     [clearPauseTimer, loadAndPlay, persistHifzProgress],
+  );
+
+  const repeatVerseRange = useCallback(
+    (
+      surahId: number,
+      startVerse: number,
+      endVerse: number,
+      count: number | 'infinite',
+      strategy: RangeRepeatStrategy = 'sequence',
+    ) => {
+      const startV = Math.max(1, Math.min(startVerse, endVerse));
+      const endV = Math.max(startV, Math.max(startVerse, endVerse));
+      if (startV === endV) {
+        repeatSpecificVerse(surahId, startV, count);
+        return;
+      }
+
+      const reciter = activeReciterRef.current;
+      if (!reciter) return;
+
+      clearPauseTimer();
+      pendingNextStepRef.current = null;
+      isHandlingVerseEndRef.current = false;
+      setLockedVerseKey(null);
+
+      const normalized = normalizeRepeatCount(count);
+      const prevCfg = hifzConfigRef.current;
+      const nextCfg: HifzConfig = {
+        ...prevCfg,
+        surahId,
+        startVerse: startV,
+        endVerse: endV,
+        repeatCount: normalized,
+        strategy,
+      };
+
+      hifzConfigRef.current = nextCfg;
+      setHifzConfig(nextCfg);
+      repeatModeRef.current = 'range';
+      setRepeatMode('range');
+
+      const nextSession: HifzSessionState = {
+        status: 'playing',
+        mode: 'range',
+        surahId,
+        startVerse: startV,
+        endVerse: endV,
+        currentVerseNumber: startV,
+        currentRepetition: 1,
+        repeatCount: normalized,
+        pauseSeconds: nextCfg.pauseSeconds,
+        strategy,
+        pauseRemainingSec: 0,
+      };
+      hifzSessionRef.current = nextSession;
+      setHifzSession(nextSession);
+      persistHifzProgress(nextCfg, startV, 1);
+
+      void loadAndPlay(reciter, surahId, startV, true);
+    },
+    [clearPauseTimer, loadAndPlay, persistHifzProgress, repeatSpecificVerse],
   );
 
   const pauseSession = useCallback(() => {
@@ -1305,6 +1379,7 @@ export function useAudioPlayer({
     updateHifzConfig,
     setVerseRepeatGoal,
     repeatSpecificVerse,
+    repeatVerseRange,
     startHifzSession,
     setContinuousPlay,
   };

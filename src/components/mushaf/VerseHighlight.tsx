@@ -1,5 +1,5 @@
 import type { QuranWord } from '../../types/quran';
-import { toArabicIndicDigits } from '../../utils/quranPagination';
+import { formatQuranDisplayText, toArabicIndicDigits } from '../../utils/quranPagination';
 
 interface VerseHighlightProps {
   word: QuranWord;
@@ -42,7 +42,7 @@ export function VerseHighlight({
             : ''
       }`}
     >
-      {word.text_uthmani}{' '}
+      {formatQuranDisplayText(word.text_qpc_hafs, word.text_uthmani)}{' '}
     </span>
   );
 }

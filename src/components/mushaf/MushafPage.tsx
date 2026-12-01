@@ -21,6 +21,7 @@ interface MushafPageProps {
   activeVerseKey: string | null;
   activeWordPosition: number | null;
   selectedVerseKey: string | null;
+  selectedRange?: { surahId: number; startVerse: number; endVerse: number } | null;
   bookmarks: BookmarkItem[];
   hifzVersesMap?: Record<string, VerseHifzEntry>;
   canTurnNext?: boolean;
@@ -44,6 +45,7 @@ export function MushafPage({
   activeVerseKey,
   activeWordPosition,
   selectedVerseKey,
+  selectedRange,
   bookmarks,
   hifzVersesMap,
   canTurnNext = false,
@@ -140,6 +142,7 @@ export function MushafPage({
               activeVerseKey={activeVerseKey}
               activeWordPosition={activeWordPosition}
               selectedVerseKey={selectedVerseKey}
+              selectedRange={selectedRange}
               bookmarks={bookmarks}
               hifzVersesMap={hifzVersesMap}
               onSelectVerse={onSelectVerse}

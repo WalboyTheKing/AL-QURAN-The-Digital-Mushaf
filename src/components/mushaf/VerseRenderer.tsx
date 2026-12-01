@@ -48,7 +48,7 @@ export function VerseRenderer({
     if (isSelected && !wasSelectedRef.current && verseRef.current) {
       verseRef.current.scrollIntoView({
         behavior: 'smooth',
-        block: 'center',
+        block: 'nearest',
       });
     }
     wasSelectedRef.current = isSelected;

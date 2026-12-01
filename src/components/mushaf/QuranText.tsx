@@ -17,9 +17,28 @@ interface QuranTextProps {
   activeVerseKey: string | null;
   activeWordPosition: number | null;
   selectedVerseKey: string | null;
+  selectedRange?: { surahId: number; startVerse: number; endVerse: number } | null;
   bookmarks: BookmarkItem[];
   hifzVersesMap?: Record<string, VerseHifzEntry>;
   onSelectVerse: (verse: QuranVerse) => void;
+}
+
+function isVerseInSelection(
+  verse: QuranVerse,
+  selectedVerseKey: string | null,
+  selectedRange?: { surahId: number; startVerse: number; endVerse: number } | null,
+): boolean {
+  if (selectedRange) {
+    const { surahId, verseNumber } = parseVerseKey(verse.verse_key);
+    if (
+      surahId === selectedRange.surahId &&
+      verseNumber >= selectedRange.startVerse &&
+      verseNumber <= selectedRange.endVerse
+    ) {
+      return true;
+    }
+  }
+  return selectedVerseKey === verse.verse_key;
 }
 
 function SurahCartouche({ surah }: { surah?: Surah }) {
@@ -54,7 +73,7 @@ function SurahCartouche({ surah }: { surah?: Surah }) {
           className="font-quran text-center text-[var(--mushaf-ink)] mt-2.5 mb-1.5"
           style={{ fontSize: '1.35em' }}
         >
-          بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
+          بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
         </p>
       )}
     </div>
@@ -68,6 +87,7 @@ export function QuranText({
   activeVerseKey,
   activeWordPosition,
   selectedVerseKey,
+  selectedRange,
   bookmarks,
   hifzVersesMap,
   onSelectVerse,
@@ -94,7 +114,7 @@ export function QuranText({
                   activeWordPosition={
                     activeVerseKey === verse.verse_key ? activeWordPosition : null
                   }
-                  isSelected={selectedVerseKey === verse.verse_key}
+                  isSelected={isVerseInSelection(verse, selectedVerseKey, selectedRange)}
                   isBookmarked={bookmarkedKeys.has(verse.verse_key)}
                   hifzStatus={hifzVersesMap?.[verse.verse_key]?.status}
                   arabicFontSize={settings.arabicFontSize}
@@ -148,7 +168,7 @@ export function QuranText({
                   activeWordPosition={
                     activeVerseKey === verse.verse_key ? activeWordPosition : null
                   }
-                  isSelected={selectedVerseKey === verse.verse_key}
+                  isSelected={isVerseInSelection(verse, selectedVerseKey, selectedRange)}
                   isBookmarked={bookmarkedKeys.has(verse.verse_key)}
                   hifzStatus={hifzVersesMap?.[verse.verse_key]?.status}
                   arabicFontSize={settings.arabicFontSize}

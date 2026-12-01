@@ -45,3 +45,22 @@ export function stripHtmlTags(html: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/**
+ * UthmanicHafs1Ver18 uses QPC Hafs glyph encoding:
+ * - U+06E1 for the open Madinah sukun
+ * - U+0652 for the small hollow circle Sifr Mustadir above silent letters
+ * Standard Unicode text_uthmani uses U+06DF for Sifr Mustadir (which maps to a wide symbol
+ * glyph in UthmanicHafs1Ver18). Prefer text_qpc_hafs and normalize fallback text_uthmani.
+ */
+export function formatQuranDisplayText(
+  qpcHafs?: string,
+  fallbackUthmani?: string,
+): string {
+  if (qpcHafs) return qpcHafs;
+  if (!fallbackUthmani) return '';
+  return fallbackUthmani
+    .replace(/\u0640\u0670/g, '\u0670')
+    .replace(/\u0652/g, '\u06E1')
+    .replace(/\u06DF/g, '\u0652');
+}

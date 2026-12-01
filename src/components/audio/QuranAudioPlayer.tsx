@@ -162,6 +162,22 @@ export function QuranAudioPlayer({
     };
   }, [repeatPopoverOpen]);
 
+  useEffect(() => {
+    const onAppBack = (e: Event) => {
+      if (repeatPopoverOpen) {
+        e.preventDefault();
+        setRepeatPopoverOpen(false);
+        return;
+      }
+      if (mobileExpanded) {
+        e.preventDefault();
+        setMobileExpanded(false);
+      }
+    };
+    window.addEventListener('alquran:back', onAppBack);
+    return () => window.removeEventListener('alquran:back', onAppBack);
+  }, [repeatPopoverOpen, mobileExpanded]);
+
   const displayedSurahId =
     isPlaying || sync.activeVerseKey ? activeSurahId : currentPageSurahId;
   const activeSurah = surahs.find((s) => s.id === displayedSurahId);
@@ -217,7 +233,13 @@ export function QuranAudioPlayer({
           <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs">
             <div className="flex flex-wrap items-center gap-2 text-[var(--mushaf-ink)] tabular-nums">
               <span className="font-semibold text-[var(--mushaf-emerald)]">
-                {repeatMode === 'verse' ? 'Répétition verset' : 'Mode Hifz'}
+                {repeatMode === 'verse'
+                  ? 'Répétition verset'
+                  : hifzSession.mode === 'hifz'
+                    ? 'Mode Hifz'
+                    : hifzConfig.strategy === 'sequence'
+                      ? `Boucle ${hifzSession.surahId}:${hifzSession.startVerse}–${hifzSession.endVerse}`
+                      : `Plage ${hifzSession.surahId}:${hifzSession.startVerse}–${hifzSession.endVerse}`}
               </span>
               <span aria-hidden="true">·</span>
               <span>
@@ -391,6 +413,24 @@ export function QuranAudioPlayer({
               {activeReciter?.name ?? 'Récitateur'} · {syncPrecisionLabel}
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setRepeatPopoverOpen((prev) => !prev)}
+            aria-label="Répéter un ou plusieurs versets"
+            title="Répéter un ou plusieurs versets"
+            className={`inline-flex items-center justify-center w-9 h-9 rounded-md border shrink-0 cursor-pointer ${
+              repeatMode !== 'none'
+                ? 'border-[var(--mushaf-emerald)] bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)]'
+                : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink)]'
+            }`}
+          >
+            {repeatMode === 'verse' ? (
+              <Repeat1 className="w-4 h-4" />
+            ) : (
+              <Repeat className="w-4 h-4" />
+            )}
+          </button>
 
           <button
             type="button"

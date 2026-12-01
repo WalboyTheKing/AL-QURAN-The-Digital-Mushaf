@@ -28,6 +28,7 @@ export interface QuranWord {
   position: number;
   char_type_name: 'word' | 'end' | string;
   text_uthmani: string;
+  text_qpc_hafs?: string;
   line_number: number;
   page_number: number;
 }
@@ -48,6 +49,7 @@ export interface QuranVerse {
   page_number: number;
   sajdah_number: number | null;
   text_uthmani: string;
+  text_qpc_hafs?: string;
   words: QuranWord[];
   translations?: QuranTranslation[];
 }

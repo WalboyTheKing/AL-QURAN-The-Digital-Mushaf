@@ -1,3 +1,4 @@
+import { registerSW } from 'virtual:pwa-register';
 import type { HifzTrackerState } from '../types/hifz';
 import type { MushafPageData } from '../types/quran';
 
@@ -85,6 +86,24 @@ export async function getOfflinePagesCount(): Promise<number> {
   });
 }
 
+export async function getOfflineStoredPageNumbers(): Promise<Set<number>> {
+  const db = await openOfflineDb();
+  if (!db) return new Set();
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_PAGES, 'readonly');
+      const req = tx.objectStore(STORE_PAGES).getAllKeys();
+      req.onsuccess = () => {
+        const keys = Array.isArray(req.result) ? req.result : [];
+        resolve(new Set(keys.map((k) => Number(k)).filter(Number.isFinite)));
+      };
+      req.onerror = () => resolve(new Set());
+    } catch {
+      resolve(new Set());
+    }
+  });
+}
+
 export async function saveOfflineMeta<T>(key: string, value: T): Promise<void> {
   const db = await openOfflineDb();
   if (!db) return;
@@ -155,13 +174,21 @@ export async function getOfflineHifzBackup(): Promise<HifzTrackerState | null> {
   });
 }
 
+let swRegistered = false;
+
 export function registerOfflineServiceWorker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
-  if (!import.meta.env.PROD) return;
+  if (swRegistered) return;
+  swRegistered = true;
 
-  window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Silent fallback if SW registration is blocked by browser context
+  try {
+    registerSW({
+      immediate: true,
+      onRegisterError() {
+        // Silent fallback in restricted environments
+      },
     });
-  });
+  } catch {
+    // Silent fallback
+  }
 }

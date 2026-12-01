@@ -3,7 +3,7 @@
 
 @font-face {
   font-family: "UthmanicHafs";
-  src: url("https://quran.com/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2") format("woff2");
+  src: url("/fonts/UthmanicHafs1Ver18.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -94,6 +94,10 @@ html.theme-night {
   height: 100dvh;
   width: 100%;
   overflow: hidden;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   background-color: var(--mushaf-desk);
   color: var(--mushaf-ink);
   transition: background-color 0.2s ease, color 0.2s ease;

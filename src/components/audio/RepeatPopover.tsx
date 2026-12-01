@@ -106,22 +106,37 @@ export function RepeatPopover({
             {(
               [
                 ['none', 'Désactivé'],
-                ['verse', 'Verset'],
-                ['range', 'Plage'],
+                ['verse', '1 Verset'],
+                ['range', 'Plusieurs'],
               ] as const
             ).map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const curSurah = surahs.find((s) => s.id === currentSurahId);
+                  const curMax = curSurah?.verses_count ?? 286;
+                  const defaultRangeEnd = Math.min(curMax, currentVerseNumber + 1);
                   onApplyRepeat(mode, {
-                    surahId: mode === 'verse' ? currentSurahId : hifzConfig.surahId,
+                    surahId: mode === 'verse' ? currentSurahId : currentSurahId,
                     startVerse:
-                      mode === 'verse' ? currentVerseNumber : hifzConfig.startVerse,
+                      mode === 'verse'
+                        ? currentVerseNumber
+                        : repeatMode === 'range'
+                          ? hifzConfig.startVerse
+                          : currentVerseNumber,
                     endVerse:
-                      mode === 'verse' ? currentVerseNumber : hifzConfig.endVerse,
-                  })
-                }
+                      mode === 'verse'
+                        ? currentVerseNumber
+                        : repeatMode === 'range'
+                          ? hifzConfig.endVerse
+                          : defaultRangeEnd,
+                    strategy:
+                      mode === 'range' && repeatMode !== 'range'
+                        ? 'sequence'
+                        : hifzConfig.strategy,
+                  });
+                }}
                 className={`py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                   repeatMode === mode
                     ? 'bg-[var(--mushaf-paper)] text-[var(--mushaf-ink)] shadow-sm'
@@ -318,20 +333,9 @@ export function RepeatPopover({
 
             <div>
               <span className="block text-[11px] font-medium text-[var(--mushaf-ink-muted)] mb-1.5">
-                Stratégie de plage
+                Ordre de répétition
               </span>
               <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onUpdateConfig({ strategy: 'individual' })}
-                  className={`py-1.5 px-2 rounded-md border text-left transition-colors cursor-pointer ${
-                    hifzConfig.strategy === 'individual'
-                      ? 'border-[var(--mushaf-emerald)] bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] font-medium'
-                      : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)]'
-                  }`}
-                >
-                  Mode A · Verset par verset
-                </button>
                 <button
                   type="button"
                   onClick={() => onUpdateConfig({ strategy: 'sequence' })}
@@ -341,7 +345,18 @@ export function RepeatPopover({
                       : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)]'
                   }`}
                 >
-                  Mode B · Séquence complète
+                  En boucle (tous ensemble)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ strategy: 'individual' })}
+                  className={`py-1.5 px-2 rounded-md border text-left transition-colors cursor-pointer ${
+                    hifzConfig.strategy === 'individual'
+                      ? 'border-[var(--mushaf-emerald)] bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] font-medium'
+                      : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)]'
+                  }`}
+                >
+                  Verset par verset
                 </button>
               </div>
             </div>

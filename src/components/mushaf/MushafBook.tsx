@@ -6,11 +6,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Infinity as InfinityIcon,
+  Minus,
   Plus,
+  Repeat,
   Repeat1,
   RotateCcw,
   X,
 } from 'lucide-react';
+import type { RangeRepeatStrategy } from '../../types/audio';
 import type { VerseHifzEntry, VerseMemorizationStatus } from '../../types/hifz';
 import type {
   BookmarkItem,
@@ -48,6 +51,13 @@ interface MushafBookProps {
     verseNumber: number,
     count: number | 'infinite',
   ) => void;
+  onRepeatRange: (
+    surahId: number,
+    startVerse: number,
+    endVerse: number,
+    count: number | 'infinite',
+    strategy?: RangeRepeatStrategy,
+  ) => void;
   onSetVerseHifzStatus: (
     surahId: number,
     verseNumber: number,
@@ -57,6 +67,11 @@ interface MushafBookProps {
     surahId: number,
     verseNumber: number,
   ) => 'created' | 'expanded' | 'already_in_goal';
+  onSaveHifzGoalRange?: (
+    surahId: number,
+    startVerse: number,
+    endVerse: number,
+  ) => void;
 }
 
 const SINGLE_PAGE_ASPECT = 0.69; // Authentic Madinah Mushaf page ratio (width / height)
@@ -83,10 +98,19 @@ export function MushafBook({
   onToggleBookmark,
   onSelectedVerseChange,
   onRepeatVerse,
+  onRepeatRange,
   onSetVerseHifzStatus,
   onAddVerseToHifzGoal,
+  onSaveHifzGoalRange,
 }: MushafBookProps) {
   const [selectedVerse, setSelectedVerse] = useState<QuranVerse | null>(null);
+  const [selectedRange, setSelectedRange] = useState<{
+    surahId: number;
+    startVerse: number;
+    endVerse: number;
+  } | null>(null);
+  const [isPickingRangeEnd, setIsPickingRangeEnd] = useState(false);
+  const [rangeStrategy, setRangeStrategy] = useState<RangeRepeatStrategy>('sequence');
   const [goalFeedback, setGoalFeedback] = useState<string | null>(null);
   const goalFeedbackTimerRef = useRef<number | null>(null);
 
@@ -98,19 +122,68 @@ export function MushafBook({
     };
   }, []);
 
+  useEffect(() => {
+    const onAppBack = (e: Event) => {
+      if (selectedVerse || isPickingRangeEnd) {
+        e.preventDefault();
+        setSelectedVerse(null);
+        setSelectedRange(null);
+        setIsPickingRangeEnd(false);
+        onSelectedVerseChange?.(null);
+      }
+    };
+    window.addEventListener('alquran:back', onAppBack);
+    return () => window.removeEventListener('alquran:back', onAppBack);
+  }, [selectedVerse, isPickingRangeEnd, onSelectedVerseChange]);
+
   const toggleSelectVerse = (verse: QuranVerse | null) => {
     setGoalFeedback(null);
     if (goalFeedbackTimerRef.current !== null) {
       window.clearTimeout(goalFeedbackTimerRef.current);
       goalFeedbackTimerRef.current = null;
     }
+
+    if (verse === null) {
+      setSelectedVerse(null);
+      setSelectedRange(null);
+      setIsPickingRangeEnd(false);
+      onSelectedVerseChange?.(null);
+      return;
+    }
+
+    const tapped = parseVerseKey(verse.verse_key);
+
+    // If user clicked "+ Versets" / "Choisir fin", tapping another verse in the same surah sets the range
+    if (isPickingRangeEnd && selectedVerse) {
+      const anchor = parseVerseKey(selectedVerse.verse_key);
+      if (anchor.surahId === tapped.surahId) {
+        const startVerse = Math.min(anchor.verseNumber, tapped.verseNumber);
+        const endVerse = Math.max(anchor.verseNumber, tapped.verseNumber);
+        setSelectedRange({
+          surahId: anchor.surahId,
+          startVerse,
+          endVerse,
+        });
+        setIsPickingRangeEnd(false);
+        return;
+      }
+    }
+
+    setIsPickingRangeEnd(false);
     setSelectedVerse((prev) => {
-      const next =
-        verse === null
-          ? null
-          : prev?.verse_key === verse.verse_key
-            ? null
-            : verse;
+      const isSameSingle =
+        prev?.verse_key === verse.verse_key &&
+        (!selectedRange || selectedRange.startVerse === selectedRange.endVerse);
+      const next = isSameSingle ? null : verse;
+      setSelectedRange(
+        next
+          ? {
+              surahId: tapped.surahId,
+              startVerse: tapped.verseNumber,
+              endVerse: tapped.verseNumber,
+            }
+          : null,
+      );
       onSelectedVerseChange?.(next);
       return next;
     });
@@ -140,7 +213,14 @@ export function MushafBook({
     for (const pageData of candidatePages) {
       const found = pageData.verses.find((v) => v.verse_key === requestedVerseKey);
       if (found) {
+        const parsed = parseVerseKey(found.verse_key);
+        setIsPickingRangeEnd(false);
         setSelectedVerse(found);
+        setSelectedRange({
+          surahId: parsed.surahId,
+          startVerse: parsed.verseNumber,
+          endVerse: parsed.verseNumber,
+        });
         onSelectedVerseChange?.(found);
         onRequestedVerseHandled?.();
         return;
@@ -189,8 +269,8 @@ export function MushafBook({
       const availW = Math.max(260, rect.width);
       const availH = Math.max(280, rect.height);
 
-      // Reserve horizontal space on desktop for side buttons and vertical margin for 3D leaf lift
-      const useSpread = isSpreadMode && availW >= 760;
+      // Reserve horizontal space on desktop/landscape tablet for side buttons and vertical margin for 3D leaf lift
+      const useSpread = isSpreadMode && availW >= 880;
       const sideButtonsReserve = availW >= 768 ? 108 : 0;
       const maxW = Math.max(240, availW - sideButtonsReserve);
       const maxH = Math.max(260, availH - 20);
@@ -314,6 +394,7 @@ export function MushafBook({
       activeVerseKey,
       activeWordPosition,
       selectedVerseKey: selectedVerse?.verse_key ?? null,
+      selectedRange,
       bookmarks,
       hifzVersesMap,
       isFlipping,
@@ -510,6 +591,7 @@ export function MushafBook({
                   activeVerseKey={activeVerseKey}
                   activeWordPosition={activeWordPosition}
                   selectedVerseKey={selectedVerse?.verse_key ?? null}
+                  selectedRange={selectedRange}
                   bookmarks={bookmarks}
                   hifzVersesMap={hifzVersesMap}
                   isFlipping
@@ -547,6 +629,7 @@ export function MushafBook({
                 activeVerseKey={activeVerseKey}
                 activeWordPosition={activeWordPosition}
                 selectedVerseKey={selectedVerse?.verse_key ?? null}
+                selectedRange={selectedRange}
                 bookmarks={bookmarks}
                 hifzVersesMap={hifzVersesMap}
                 isFlipping={isFlipping}
@@ -641,27 +724,165 @@ export function MushafBook({
         </button>
       </div>
 
-      {/* Selected Verse Quick Action Bar */}
+      {/* Selected Verse / Multi-Verse Quick Action Bar */}
       {selectedVerse && selectedParsed && (() => {
+        const surahMeta = surahsById[selectedParsed.surahId];
+        const maxSurahVerse = surahMeta?.verses_count ?? 286;
+        const activeStart =
+          selectedRange && selectedRange.surahId === selectedParsed.surahId
+            ? selectedRange.startVerse
+            : selectedParsed.verseNumber;
+        const activeEnd =
+          selectedRange && selectedRange.surahId === selectedParsed.surahId
+            ? selectedRange.endVerse
+            : selectedParsed.verseNumber;
+        const selectedCount = Math.max(1, activeEnd - activeStart + 1);
+        const isMultiVerse = selectedCount > 1;
+
         const selectedHifz = hifzVersesMap?.[selectedVerse.verse_key];
         const isMastered = selectedHifz?.status === 'mastered';
         const isToReview = selectedHifz?.status === 'to_review';
+        const parsedCount = Math.max(
+          1,
+          Math.min(999, Math.floor(Number(quickRepeatInput) || 5)),
+        );
+
+        const handleEnableMultiVerse = () => {
+          if (maxSurahVerse <= 1) return;
+          if (!isMultiVerse) {
+            const nextStart =
+              activeEnd < maxSurahVerse ? activeStart : Math.max(1, activeStart - 1);
+            const nextEnd =
+              activeEnd < maxSurahVerse ? activeEnd + 1 : activeEnd;
+            setSelectedRange({
+              surahId: selectedParsed.surahId,
+              startVerse: nextStart,
+              endVerse: nextEnd,
+            });
+            setIsPickingRangeEnd(true);
+          } else {
+            setIsPickingRangeEnd((prev) => !prev);
+          }
+        };
+
+        const handleStepRange = (delta: -1 | 1) => {
+          setIsPickingRangeEnd(false);
+          if (delta === 1) {
+            if (activeEnd < maxSurahVerse) {
+              setSelectedRange({
+                surahId: selectedParsed.surahId,
+                startVerse: activeStart,
+                endVerse: activeEnd + 1,
+              });
+            } else if (activeStart > 1) {
+              setSelectedRange({
+                surahId: selectedParsed.surahId,
+                startVerse: activeStart - 1,
+                endVerse: activeEnd,
+              });
+            }
+          } else if (activeEnd > activeStart) {
+            setSelectedRange({
+              surahId: selectedParsed.surahId,
+              startVerse: activeStart,
+              endVerse: activeEnd - 1,
+            });
+          }
+        };
 
         return (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/95 backdrop-blur-md shadow-lg text-xs max-w-[95%]">
-            <span className="font-medium text-[var(--mushaf-ink)] tabular-nums whitespace-nowrap">
-              {surahsById[selectedParsed.surahId]?.name_simple ?? `Sourate ${selectedParsed.surahId}`}{' '}
-              · {selectedVerse.verse_key}
-            </span>
+          <div className="absolute bottom-12 md:bottom-3 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/96 backdrop-blur-md shadow-lg text-xs max-w-[96%]">
+            {/* Verse or Multi-Verse Selection Label + Quick Stepper */}
+            <div className="inline-flex items-center gap-1.5 shrink-0">
+              <span className="font-semibold text-[var(--mushaf-ink)] tabular-nums whitespace-nowrap">
+                {surahMeta?.name_simple ?? `S.${selectedParsed.surahId}`} ·{' '}
+                {isMultiVerse
+                  ? `${selectedParsed.surahId}:${activeStart}–${activeEnd} (${selectedCount} v.)`
+                  : selectedVerse.verse_key}
+              </span>
+
+              {maxSurahVerse > 1 && !isMultiVerse && (
+                <button
+                  type="button"
+                  onClick={handleEnableMultiVerse}
+                  title="Sélectionner 2, 3 ou plusieurs versets à répéter ensemble"
+                  className="inline-flex items-center gap-0.5 px-2 h-6 rounded-md border border-[var(--mushaf-emerald)]/45 bg-[var(--mushaf-emerald-bg)]/60 text-[var(--mushaf-emerald)] font-medium hover:bg-[var(--mushaf-emerald-bg)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Plusieurs</span>
+                </button>
+              )}
+
+              {isMultiVerse && (
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleStepRange(-1)}
+                    aria-label="Retirer un verset de la sélection"
+                    title="Un verset de moins"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded border border-[var(--mushaf-border)] text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] cursor-pointer"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepRange(1)}
+                    disabled={activeStart === 1 && activeEnd >= maxSurahVerse}
+                    aria-label="Ajouter un verset à la sélection"
+                    title="Un verset de plus"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded border border-[var(--mushaf-border)] text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] disabled:opacity-40 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleEnableMultiVerse}
+                    title="Toucher directement un verset sur la page pour fixer la fin"
+                    className={`px-1.5 h-6 rounded border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      isPickingRangeEnd
+                        ? 'border-[var(--mushaf-gold)] bg-[var(--mushaf-gold-soft)]/40 text-[var(--mushaf-ink)]'
+                        : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]'
+                    }`}
+                  >
+                    {isPickingRangeEnd ? 'Touchez la fin…' : 'Fin'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {isPickingRangeEnd && (
+              <span className="text-[11px] font-medium text-[var(--mushaf-gold)] whitespace-nowrap">
+                Touchez un verset ou +/-
+              </span>
+            )}
 
             <span aria-hidden="true" className="text-[var(--mushaf-ink-muted)] hidden sm:inline">
               ·
             </span>
 
-            {/* Repeat Input + Infinity + Repeat Trigger */}
+            {/* Repeat Input + Infinity + Loop Strategy (when multi-verse) + Play Repeat */}
             <div className="inline-flex items-center gap-1 shrink-0">
+              {isMultiVerse && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRangeStrategy((prev) =>
+                      prev === 'sequence' ? 'individual' : 'sequence',
+                    )
+                  }
+                  title={
+                    rangeStrategy === 'sequence'
+                      ? 'En boucle : lit les versets sélectionnés à la suite puis recommence'
+                      : '1 par 1 : répète chaque verset avant de passer au suivant'
+                  }
+                  className="px-2 h-6 rounded border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/60 text-[11px] font-medium text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] cursor-pointer whitespace-nowrap"
+                >
+                  {rangeStrategy === 'sequence' ? 'En boucle' : '1 par 1'}
+                </button>
+              )}
+
               <label htmlFor="quick-verse-repeat-input" className="sr-only">
-                Nombre de répétitions du verset
+                Nombre de répétitions
               </label>
               <input
                 id="quick-verse-repeat-input"
@@ -674,13 +895,13 @@ export function MushafBook({
                   setQuickRepeatUnlimited(false);
                   setQuickRepeatInput(e.target.value);
                 }}
-                aria-label="Nombre de répétitions pour ce verset"
+                aria-label="Nombre de répétitions"
                 className="w-11 h-6 px-1 rounded border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-center text-xs font-medium text-[var(--mushaf-ink)] tabular-nums"
               />
               <button
                 type="button"
                 onClick={() => setQuickRepeatUnlimited((prev) => !prev)}
-                title="Répéter ce verset indéfiniment"
+                title="Répéter indéfiniment"
                 aria-pressed={quickRepeatUnlimited}
                 aria-label="Répéter indéfiniment"
                 className={`inline-flex items-center justify-center w-6 h-6 rounded border transition-colors cursor-pointer ${
@@ -694,21 +915,33 @@ export function MushafBook({
               <button
                 type="button"
                 onClick={() => {
-                  const parsedCount = Math.max(
-                    1,
-                    Math.min(999, Math.floor(Number(quickRepeatInput) || 5)),
-                  );
-                  onRepeatVerse(
-                    selectedParsed.surahId,
-                    selectedParsed.verseNumber,
-                    quickRepeatUnlimited ? 'infinite' : parsedCount,
-                  );
+                  setIsPickingRangeEnd(false);
+                  const countArg = quickRepeatUnlimited ? 'infinite' : parsedCount;
+                  if (isMultiVerse) {
+                    onRepeatRange(
+                      selectedParsed.surahId,
+                      activeStart,
+                      activeEnd,
+                      countArg,
+                      rangeStrategy,
+                    );
+                  } else {
+                    onRepeatVerse(
+                      selectedParsed.surahId,
+                      selectedParsed.verseNumber,
+                      countArg,
+                    );
+                  }
                 }}
-                className="inline-flex items-center gap-1 px-2 h-6 rounded bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] font-medium cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 h-6 rounded bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] font-medium cursor-pointer whitespace-nowrap"
               >
-                <Repeat1 className="w-3.5 h-3.5" />
+                {isMultiVerse ? (
+                  <Repeat className="w-3.5 h-3.5" />
+                ) : (
+                  <Repeat1 className="w-3.5 h-3.5" />
+                )}
                 <span>
-                  {quickRepeatUnlimited ? '∞' : `${Math.max(1, Math.min(999, Math.floor(Number(quickRepeatInput) || 5)))}×`}
+                  {quickRepeatUnlimited ? '∞' : `${parsedCount}×`}
                 </span>
               </button>
             </div>
@@ -719,58 +952,71 @@ export function MushafBook({
 
             {/* Hifz Mastery, Review & Add-to-Goal Controls */}
             <div className="inline-flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  onSetVerseHifzStatus(
-                    selectedParsed.surahId,
-                    selectedParsed.verseNumber,
-                    isMastered ? 'in_progress' : 'mastered',
-                  )
-                }
-                title={isMastered ? 'Retirer le statut Maîtrisé' : 'Marquer ce verset comme maîtrisé'}
-                className={`inline-flex items-center gap-1 px-2 h-6 rounded border font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  isMastered
-                    ? 'border-[var(--mushaf-emerald)] bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)]'
-                    : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)]'
-                }`}
-              >
-                <Check className="w-3 h-3" />
-                <span>{isMastered ? 'Maîtrisé' : 'Maîtriser'}</span>
-              </button>
+              {!isMultiVerse && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSetVerseHifzStatus(
+                        selectedParsed.surahId,
+                        selectedParsed.verseNumber,
+                        isMastered ? 'in_progress' : 'mastered',
+                      )
+                    }
+                    title={isMastered ? 'Retirer le statut Maîtrisé' : 'Marquer ce verset comme maîtrisé'}
+                    className={`inline-flex items-center gap-1 px-2 h-6 rounded border font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      isMastered
+                        ? 'border-[var(--mushaf-emerald)] bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)]'
+                        : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)]'
+                    }`}
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>{isMastered ? 'Maîtrisé' : 'Maîtriser'}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  onSetVerseHifzStatus(
-                    selectedParsed.surahId,
-                    selectedParsed.verseNumber,
-                    isToReview ? 'in_progress' : 'to_review',
-                  )
-                }
-                title={isToReview ? 'Retirer de la révision' : 'Marquer ce verset à réviser'}
-                className={`inline-flex items-center gap-1 px-2 h-6 rounded border font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  isToReview
-                    ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]'
-                }`}
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span className="hidden sm:inline">À réviser</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSetVerseHifzStatus(
+                        selectedParsed.surahId,
+                        selectedParsed.verseNumber,
+                        isToReview ? 'in_progress' : 'to_review',
+                      )
+                    }
+                    title={isToReview ? 'Retirer de la révision' : 'Marquer ce verset à réviser'}
+                    className={`inline-flex items-center gap-1 px-2 h-6 rounded border font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      isToReview
+                        ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]'
+                    }`}
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span className="hidden sm:inline">À réviser</span>
+                  </button>
+                </>
+              )}
 
               <button
                 type="button"
                 onClick={() => {
-                  const res = onAddVerseToHifzGoal(
-                    selectedParsed.surahId,
-                    selectedParsed.verseNumber,
-                  );
-                  setGoalFeedback(
-                    res === 'already_in_goal'
-                      ? 'Déjà dans l’objectif'
-                      : 'Ajouté Hifz ✓',
-                  );
+                  if (isMultiVerse && onSaveHifzGoalRange) {
+                    onSaveHifzGoalRange(
+                      selectedParsed.surahId,
+                      activeStart,
+                      activeEnd,
+                    );
+                    setGoalFeedback('Plage ajoutée ✓');
+                  } else {
+                    const res = onAddVerseToHifzGoal(
+                      selectedParsed.surahId,
+                      selectedParsed.verseNumber,
+                    );
+                    setGoalFeedback(
+                      res === 'already_in_goal'
+                        ? 'Déjà dans l’objectif'
+                        : 'Ajouté Hifz ✓',
+                    );
+                  }
                   if (goalFeedbackTimerRef.current !== null) {
                     window.clearTimeout(goalFeedbackTimerRef.current);
                   }
@@ -779,7 +1025,11 @@ export function MushafBook({
                     goalFeedbackTimerRef.current = null;
                   }, 1800);
                 }}
-                title="Ajouter ce verset à un objectif Hifz"
+                title={
+                  isMultiVerse
+                    ? 'Enregistrer cette plage dans les objectifs Hifz'
+                    : 'Ajouter ce verset à un objectif Hifz'
+                }
                 className="inline-flex items-center gap-1 px-2 h-6 rounded border border-[var(--mushaf-gold)]/50 text-[var(--mushaf-gold)] hover:bg-[var(--mushaf-paper-edge)] font-medium transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3 h-3" />
@@ -787,27 +1037,29 @@ export function MushafBook({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                onToggleBookmark(selectedVerse.page_number, selectedVerse.verse_key)
-              }
-              title={isSelectedBookmarked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-              className="inline-flex items-center gap-1 font-medium text-[var(--mushaf-gold)] hover:underline cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Bookmark
-                className="w-3.5 h-3.5"
-                fill={isSelectedBookmarked ? 'currentColor' : 'none'}
-              />
-              <span className="hidden sm:inline">
-                {isSelectedBookmarked ? 'Retirer' : 'Favori'}
-              </span>
-            </button>
+            {!isMultiVerse && (
+              <button
+                type="button"
+                onClick={() =>
+                  onToggleBookmark(selectedVerse.page_number, selectedVerse.verse_key)
+                }
+                title={isSelectedBookmarked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                className="inline-flex items-center gap-1 font-medium text-[var(--mushaf-gold)] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Bookmark
+                  className="w-3.5 h-3.5"
+                  fill={isSelectedBookmarked ? 'currentColor' : 'none'}
+                />
+                <span className="hidden sm:inline">
+                  {isSelectedBookmarked ? 'Retirer' : 'Favori'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => toggleSelectVerse(null)}
-              aria-label="Fermer la sélection du verset"
+              aria-label="Fermer la sélection"
               className="ml-0.5 text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />

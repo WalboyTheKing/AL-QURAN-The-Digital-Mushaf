@@ -1,6 +1,7 @@
 import {
   getOfflineMeta,
   getOfflinePage,
+  getOfflineStoredPageNumbers,
   saveOfflineMeta,
   saveOfflinePage,
 } from './offlineStorage';
@@ -12,7 +13,12 @@ import type {
   Surah,
   TranslationOption,
 } from '../types/quran';
-import { clampPage, parseVerseKey, stripHtmlTags } from '../utils/quranPagination';
+import {
+  clampPage,
+  parseVerseKey,
+  stripHtmlTags,
+  TOTAL_MUSHAF_PAGES,
+} from '../utils/quranPagination';
 
 const QURAN_API_BASE = 'https://api.quran.com/api/v4';
 
@@ -122,7 +128,10 @@ export async function getMushafPage(pageNumber: number): Promise<MushafPageData>
   const request = (async (): Promise<MushafPageData> => {
     // Check IndexedDB offline store first for instant & offline-ready loading
     const offline = await getOfflinePage(page);
-    if (offline && offline.verses.length > 0) {
+    const hasQpcHafs = Boolean(offline?.verses?.[0]?.words?.[0]?.text_qpc_hafs);
+    const isOfflineMode = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+    if (offline && offline.verses.length > 0 && (hasQpcHafs || isOfflineMode)) {
       pageCache.set(page, offline);
       for (const v of offline.verses) {
         versePageCache.set(v.verse_key, v.page_number);
@@ -134,30 +143,41 @@ export async function getMushafPage(pageNumber: number): Promise<MushafPageData>
     let currentPage = 1;
     let hasNext = true;
 
-    while (hasNext) {
-      const url = `${QURAN_API_BASE}/verses/by_page/${page}?per_page=50&page=${currentPage}&language=fr&words=true&word_fields=text_uthmani,line_number,page_number,position&translations=136,31,85&fields=text_uthmani,verse_key,page_number,juz_number,hizb_number,rub_el_hizb_number,sajdah_number`;
-      const data = await fetchJson<{
-        verses: QuranVerse[];
-        pagination?: { next_page: number | null };
-      }>(url);
+    try {
+      while (hasNext) {
+        const url = `${QURAN_API_BASE}/verses/by_page/${page}?per_page=50&page=${currentPage}&language=fr&words=true&word_fields=text_qpc_hafs,text_uthmani,line_number,page_number,position&translations=136,31,85&fields=text_qpc_hafs,text_uthmani,verse_key,page_number,juz_number,hizb_number,rub_el_hizb_number,sajdah_number`;
+        const data = await fetchJson<{
+          verses: QuranVerse[];
+          pagination?: { next_page: number | null };
+        }>(url);
 
-      for (const verse of data.verses) {
-        const cleanedTranslations = verse.translations?.map((tr) => ({
-          ...tr,
-          text: stripHtmlTags(tr.text),
-        }));
-        allVerses.push({
-          ...verse,
-          translations: cleanedTranslations,
-        });
-        versePageCache.set(verse.verse_key, verse.page_number);
-      }
+        for (const verse of data.verses) {
+          const cleanedTranslations = verse.translations?.map((tr) => ({
+            ...tr,
+            text: stripHtmlTags(tr.text),
+          }));
+          allVerses.push({
+            ...verse,
+            translations: cleanedTranslations,
+          });
+          versePageCache.set(verse.verse_key, verse.page_number);
+        }
 
-      if (data.pagination?.next_page) {
-        currentPage = data.pagination.next_page;
-      } else {
-        hasNext = false;
+        if (data.pagination?.next_page) {
+          currentPage = data.pagination.next_page;
+        } else {
+          hasNext = false;
+        }
       }
+    } catch (error) {
+      if (offline && offline.verses.length > 0) {
+        pageCache.set(page, offline);
+        for (const v of offline.verses) {
+          versePageCache.set(v.verse_key, v.page_number);
+        }
+        return offline;
+      }
+      throw error;
     }
 
     const surahIds: number[] = [];
@@ -286,4 +306,118 @@ export async function searchQuranVerses(
       : undefined,
   }));
 }
+
+export interface OfflineBulkProgress {
+  completedPages: number;
+  totalPages: number;
+  failedPages: number;
+}
+
+export async function downloadAllMushafPagesOffline(
+  onProgress?: (progress: OfflineBulkProgress) => void,
+  signal?: AbortSignal,
+): Promise<OfflineBulkProgress> {
+  // Ensure Surah & Juz metadata are stored offline first
+  await Promise.allSettled([getChapters(), getJuzs()]);
+
+  const existingSet = await getOfflineStoredPageNumbers();
+  const missingPages: number[] = [];
+  for (let p = 1; p <= TOTAL_MUSHAF_PAGES; p++) {
+    if (!existingSet.has(p)) {
+      missingPages.push(p);
+    }
+  }
+
+  let completedPages = existingSet.size;
+  let failedPages = 0;
+
+  onProgress?.({
+    completedPages,
+    totalPages: TOTAL_MUSHAF_PAGES,
+    failedPages,
+  });
+
+  const BATCH_SIZE = 6;
+  for (let i = 0; i < missingPages.length; i += BATCH_SIZE) {
+    if (signal?.aborted) break;
+    const batch = missingPages.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(batch.map((p) => getMushafPage(p)));
+    for (const res of results) {
+      if (res.status === 'fulfilled') {
+        completedPages += 1;
+      } else {
+        failedPages += 1;
+      }
+    }
+    onProgress?.({
+      completedPages: Math.min(TOTAL_MUSHAF_PAGES, completedPages),
+      totalPages: TOTAL_MUSHAF_PAGES,
+      failedPages,
+    });
+  }
+
+  return {
+    completedPages: Math.min(TOTAL_MUSHAF_PAGES, completedPages),
+    totalPages: TOTAL_MUSHAF_PAGES,
+    failedPages,
+  };
+}
+
+export interface SurahOfflineProgress {
+  completed: number;
+  total: number;
+  failed: number;
+}
+
+export async function downloadSurahOffline(
+  surah: Surah,
+  onProgress?: (progress: SurahOfflineProgress) => void,
+  signal?: AbortSignal,
+): Promise<SurahOfflineProgress> {
+  const [rawStart, rawEnd] = surah.pages;
+  const startPage = clampPage(Math.min(rawStart, rawEnd));
+  const endPage = clampPage(Math.max(rawStart, rawEnd));
+  const total = Math.max(1, endPage - startPage + 1);
+
+  const existingSet = await getOfflineStoredPageNumbers();
+  const missingPages: number[] = [];
+  let completed = 0;
+
+  for (let p = startPage; p <= endPage; p++) {
+    if (existingSet.has(p)) {
+      completed += 1;
+    } else {
+      missingPages.push(p);
+    }
+  }
+
+  let failed = 0;
+  onProgress?.({ completed, total, failed });
+
+  const BATCH_SIZE = 4;
+  for (let i = 0; i < missingPages.length; i += BATCH_SIZE) {
+    if (signal?.aborted) break;
+    const batch = missingPages.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(batch.map((p) => getMushafPage(p)));
+    for (const res of results) {
+      if (res.status === 'fulfilled') {
+        completed += 1;
+      } else {
+        failed += 1;
+      }
+    }
+    onProgress?.({
+      completed: Math.min(total, completed),
+      total,
+      failed,
+    });
+  }
+
+  return {
+    completed: Math.min(total, completed),
+    total,
+    failed,
+  };
+}
+
 
