@@ -88,6 +88,7 @@ interface QuranAudioPlayerProps {
   ) => void;
   onStartHifz: () => void;
   onOpenHifzPanel: () => void;
+  onOpenVoiceManager?: () => void;
   onToggleContinuousPlay: () => void;
   hifzVersesMap?: Record<string, VerseHifzEntry>;
   onSetVerseHifzStatus?: (
@@ -136,6 +137,7 @@ export function QuranAudioPlayer({
   onRepeatSpecificVerse,
   onStartHifz,
   onOpenHifzPanel,
+  onOpenVoiceManager,
   onToggleContinuousPlay,
   hifzVersesMap,
   onSetVerseHifzStatus,
@@ -186,7 +188,11 @@ export function QuranAudioPlayer({
     : currentPageFirstVerseNumber;
 
   const syncPrecisionLabel =
-    activeReciter?.syncPrecision === 'word' ? 'Mot par mot' : 'Verset par verset';
+    activeReciter?.playbackMode === 'full_surah'
+      ? 'Sourate complète'
+      : activeReciter?.syncPrecision === 'word'
+        ? 'Mot par mot'
+        : 'Verset par verset';
 
   const showRepeatStrip =
     repeatMode !== 'none' ||
@@ -489,6 +495,18 @@ export function QuranAudioPlayer({
                 onSelectReciter={onSelectReciter}
               />
 
+              {onOpenVoiceManager && (
+                <button
+                  type="button"
+                  onClick={onOpenVoiceManager}
+                  title="Télécharger une voix hors-ligne ou rechercher un récitateur (+170 voix)"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-emerald-bg)] text-xs font-medium text-[var(--mushaf-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)]" />
+                  <span>Voix</span>
+                </button>
+              )}
+
               <div className="hidden xl:flex items-center gap-1.5 text-[11px] text-[var(--mushaf-ink-muted)] whitespace-nowrap">
                 <span>{syncPrecisionLabel}</span>
                 {!isPlaying && pendingPlayVerseKey ? (
@@ -672,7 +690,10 @@ export function QuranAudioPlayer({
             <AudioProgress
               currentTime={currentTime}
               duration={duration}
-              disabled={activeReciter?.provider === 'islamicnetwork'}
+              disabled={
+                activeReciter?.provider === 'islamicnetwork' &&
+                activeReciter?.playbackMode !== 'full_surah'
+              }
               onSeek={onSeek}
             />
           </div>

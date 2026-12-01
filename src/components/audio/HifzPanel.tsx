@@ -3,7 +3,6 @@ import {
   BookOpen,
   BookOpenCheck,
   Check,
-  Download,
   Flame,
   Infinity as InfinityIcon,
   Pause,
@@ -16,6 +15,7 @@ import {
   Square,
   Target,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
 import {
@@ -63,7 +63,6 @@ interface HifzPanelProps {
   };
   surahSummaries: Record<number, SurahHifzSummary>;
   reviewVerses: VerseHifzEntry[];
-  offlinePagesCount: number;
   getTargetProgress: (target: HifzGoalTarget) => {
     total: number;
     mastered: number;
@@ -104,7 +103,7 @@ interface HifzPanelProps {
   onRemoveGoalTarget: (targetId: string) => void;
   onSelectTarget: (targetId: string | null) => void;
   onOpenVerseInMushaf: (surahId: number, verseNumber: number) => Promise<void> | void;
-  onCacheSurahOffline: (surahId: number) => void;
+  onOpenVoiceManager?: () => void;
 }
 
 const REPEAT_CHOICES: Array<{ value: number; label: string }> = [
@@ -142,7 +141,6 @@ export function HifzPanel({
   globalSummary,
   surahSummaries,
   reviewVerses,
-  offlinePagesCount,
   getTargetProgress,
   onUpdateConfig,
   onSelectReciter,
@@ -160,7 +158,7 @@ export function HifzPanel({
   onRemoveGoalTarget,
   onSelectTarget,
   onOpenVerseInMushaf,
-  onCacheSurahOffline,
+  onOpenVoiceManager,
 }: HifzPanelProps) {
   const [tab, setTab] = useState<HifzTab>('session');
   const [goalSavedMsg, setGoalSavedMsg] = useState(false);
@@ -675,12 +673,27 @@ export function HifzPanel({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="hifz-reciter"
-                    className="block font-medium text-[var(--mushaf-ink-muted)] mb-1"
-                  >
-                    Récitateur
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      htmlFor="hifz-reciter"
+                      className="block font-medium text-[var(--mushaf-ink-muted)]"
+                    >
+                      Récitateur
+                    </label>
+                    {onOpenVoiceManager && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenVoiceManager();
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--mushaf-emerald)] hover:underline cursor-pointer"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                        <span>Voix / Hors-ligne</span>
+                      </button>
+                    )}
+                  </div>
                   <select
                     id="hifz-reciter"
                     value={hifzConfig.reciterId}
@@ -694,7 +707,11 @@ export function HifzPanel({
                       <option key={r.id} value={r.id}>
                         {r.name}
                         {r.style ? ` (${r.style})` : ''} —{' '}
-                        {r.syncPrecision === 'word' ? 'Mot/mot' : 'Verset'}
+                        {r.playbackMode === 'full_surah'
+                          ? 'Sourate'
+                          : r.syncPrecision === 'word'
+                            ? 'Mot/mot'
+                            : 'Verset'}
                       </option>
                     ))}
                   </select>
@@ -1132,19 +1149,6 @@ export function HifzPanel({
                               <BookOpen className="w-3 h-3" />
                               <span>Mushaf</span>
                             </button>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onCacheSurahOffline(target.surahId);
-                              }}
-                              title="Enregistrer les pages de cette sourate hors-ligne"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--mushaf-border)] text-[11px] text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] cursor-pointer ml-auto"
-                            >
-                              <Download className="w-3 h-3" />
-                              <span>Hors-ligne</span>
-                            </button>
                           </div>
                         </div>
                       );
@@ -1195,12 +1199,12 @@ export function HifzPanel({
 
                 <div className="p-2.5 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/55">
                   <div className="text-[11px] text-[var(--mushaf-ink-muted)]">
-                    Sessions / Hors-ligne
+                    Sessions terminées
                   </div>
                   <div className="text-base font-bold text-[var(--mushaf-ink)] mt-0.5">
                     {stats.totalSessionsCompleted}{' '}
-                    <span className="text-[11px] font-normal text-[var(--mushaf-ink-muted)]">
-                      · {offlinePagesCount} p. en cache
+                    <span className="text-[11px] font-normal text-[var(--mushaf-emerald)]">
+                      · 604 p. hors-ligne
                     </span>
                   </div>
                 </div>

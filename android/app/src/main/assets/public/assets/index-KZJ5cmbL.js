@@ -21584,7 +21584,7 @@ var PAUSE_CHOICES = [
 		label: "10 s"
 	}
 ];
-function HifzPanel({ isOpen, onClose, surahs, reciters, hifzConfig, hifzSession, savedHifz, versesMap, targets, activeTargetId, dailyGoal, stats, effectiveStreak, todayLog, globalSummary, surahSummaries, reviewVerses, offlinePagesCount, getTargetProgress, onUpdateConfig, onSelectReciter, onStartSession, onRepeatVerse, onPauseSession, onResumeSession, onStopSession, onRestartCurrentVerse, onPrevVerse, onNextVerse, onSetVerseStatus, onUpdateDailyGoal, onSaveGoalTarget, onRemoveGoalTarget, onSelectTarget, onOpenVerseInMushaf, onCacheSurahOffline }) {
+function HifzPanel({ isOpen, onClose, surahs, reciters, hifzConfig, hifzSession, savedHifz, versesMap, targets, activeTargetId, dailyGoal, stats, effectiveStreak, todayLog, globalSummary, surahSummaries, reviewVerses, getTargetProgress, onUpdateConfig, onSelectReciter, onStartSession, onRepeatVerse, onPauseSession, onResumeSession, onStopSession, onRestartCurrentVerse, onPrevVerse, onNextVerse, onSetVerseStatus, onUpdateDailyGoal, onSaveGoalTarget, onRemoveGoalTarget, onSelectTarget, onOpenVerseInMushaf, onOpenVoiceManager }) {
 	const [tab, setTab] = (0, import_react.useState)("session");
 	const [goalSavedMsg, setGoalSavedMsg] = (0, import_react.useState)(false);
 	const [newTargetSurahId, setNewTargetSurahId] = (0, import_react.useState)(hifzConfig.surahId);
@@ -21982,10 +21982,21 @@ function HifzPanel({ isOpen, onClose, surahs, reciters, hifzConfig, hifzSession,
 											children: ["Ouvrir v.", hifzConfig.startVerse]
 										})]
 									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-										htmlFor: "hifz-reciter",
-										className: "block font-medium text-[var(--mushaf-ink-muted)] mb-1",
-										children: "Récitateur"
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between mb-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+											htmlFor: "hifz-reciter",
+											className: "block font-medium text-[var(--mushaf-ink-muted)]",
+											children: "Récitateur"
+										}), onOpenVoiceManager && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => {
+												onClose();
+												onOpenVoiceManager();
+											},
+											className: "inline-flex items-center gap-1 text-[11px] font-medium text-[var(--mushaf-emerald)] hover:underline cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Voix / Hors-ligne" })]
+										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
 										id: "hifz-reciter",
 										value: hifzConfig.reciterId,
@@ -22001,7 +22012,7 @@ function HifzPanel({ isOpen, onClose, surahs, reciters, hifzConfig, hifzSession,
 												r.style ? ` (${r.style})` : "",
 												" —",
 												" ",
-												r.syncPrecision === "word" ? "Mot/mot" : "Verset"
+												r.playbackMode === "full_surah" ? "Sourate" : r.syncPrecision === "word" ? "Mot/mot" : "Verset"
 											]
 										}, r.id))
 									})] }),
@@ -22372,42 +22383,29 @@ function HifzPanel({ isOpen, onClose, surahs, reciters, hifzConfig, hifzSession,
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 														className: "flex flex-wrap items-center gap-1.5 pt-0.5",
-														children: [
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-																type: "button",
-																onClick: (e) => {
-																	e.stopPropagation();
-																	onSelectTarget(target.id);
-																	onStartSession({
-																		surahId: target.surahId,
-																		startVerse: target.startVerse,
-																		endVerse: target.endVerse
-																	});
-																},
-																className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-[11px] font-medium cursor-pointer",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Réciter" })]
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-																type: "button",
-																onClick: (e) => {
-																	e.stopPropagation();
-																	onOpenVerseInMushaf(target.surahId, target.startVerse);
-																	onClose();
-																},
-																className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-paper-edge)] text-[11px] font-medium text-[var(--mushaf-ink)] cursor-pointer",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BookOpen, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mushaf" })]
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-																type: "button",
-																onClick: (e) => {
-																	e.stopPropagation();
-																	onCacheSurahOffline(target.surahId);
-																},
-																title: "Enregistrer les pages de cette sourate hors-ligne",
-																className: "inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--mushaf-border)] text-[11px] text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] cursor-pointer ml-auto",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hors-ligne" })]
-															})
-														]
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: (e) => {
+																e.stopPropagation();
+																onSelectTarget(target.id);
+																onStartSession({
+																	surahId: target.surahId,
+																	startVerse: target.startVerse,
+																	endVerse: target.endVerse
+																});
+															},
+															className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-[11px] font-medium cursor-pointer",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Réciter" })]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: (e) => {
+																e.stopPropagation();
+																onOpenVerseInMushaf(target.surahId, target.startVerse);
+																onClose();
+															},
+															className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-paper-edge)] text-[11px] font-medium text-[var(--mushaf-ink)] cursor-pointer",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BookOpen, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mushaf" })]
+														})]
 													})
 												]
 											}, target.id);
@@ -22474,19 +22472,15 @@ function HifzPanel({ isOpen, onClose, surahs, reciters, hifzConfig, hifzSession,
 											className: "p-2.5 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/55",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "text-[11px] text-[var(--mushaf-ink-muted)]",
-												children: "Sessions / Hors-ligne"
+												children: "Sessions terminées"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "text-base font-bold text-[var(--mushaf-ink)] mt-0.5",
 												children: [
 													stats.totalSessionsCompleted,
 													" ",
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "text-[11px] font-normal text-[var(--mushaf-ink-muted)]",
-														children: [
-															"· ",
-															offlinePagesCount,
-															" p. en cache"
-														]
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] font-normal text-[var(--mushaf-emerald)]",
+														children: "· 604 p. hors-ligne"
 													})
 												]
 											})]
@@ -22894,7 +22888,7 @@ function ReciterSelector({ reciters, activeReciter, loading, onSelectReciter }) 
 			disabled: loading || reciters.length === 0,
 			value: activeReciter?.id ?? "",
 			onChange: (e) => onSelectReciter(e.target.value),
-			className: "w-full sm:w-56 px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-xs font-medium text-[var(--mushaf-ink)] truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)]",
+			className: "w-full sm:w-52 px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-xs font-medium text-[var(--mushaf-ink)] truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)]",
 			children: [loading && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
 				value: "",
 				children: "Chargement des récitateurs…"
@@ -22905,7 +22899,7 @@ function ReciterSelector({ reciters, activeReciter, loading, onSelectReciter }) 
 					r.style ? ` (${r.style})` : "",
 					" —",
 					" ",
-					r.syncPrecision === "word" ? "Mot/mot" : "Verset"
+					r.playbackMode === "full_surah" ? "Sourate" : r.syncPrecision === "word" ? "Mot/mot" : "Verset"
 				]
 			}, r.id))]
 		})]
@@ -23223,7 +23217,7 @@ function RepeatPopover({ isOpen, onClose, surahs, repeatMode, hifzConfig, curren
 	});
 }
 // src/components/audio/QuranAudioPlayer.tsx
-function QuranAudioPlayer({ surahs, reciters, recitersLoading, activeReciter, activeSurahId, currentPageSurahId, currentPageFirstVerseNumber, isPlaying, isBuffering, audioError, currentTime, duration, volume, isMuted, playbackRate, repeatMode, continuousPlay, hifzConfig, hifzSession, sync, pendingPlayVerseKey, onPlaySurah, onTogglePlayPause, onStop, onRestartCurrentVerse, onPrevVerse, onNextVerse, onSelectReciter, onSeek, onChangeVolume, onToggleMute, onChangePlaybackRate, onApplyRepeatMode, onUpdateHifzConfig, onSetVerseRepeatGoal, onRepeatSpecificVerse, onStartHifz, onOpenHifzPanel, onToggleContinuousPlay, hifzVersesMap, onSetVerseHifzStatus }) {
+function QuranAudioPlayer({ surahs, reciters, recitersLoading, activeReciter, activeSurahId, currentPageSurahId, currentPageFirstVerseNumber, isPlaying, isBuffering, audioError, currentTime, duration, volume, isMuted, playbackRate, repeatMode, continuousPlay, hifzConfig, hifzSession, sync, pendingPlayVerseKey, onPlaySurah, onTogglePlayPause, onStop, onRestartCurrentVerse, onPrevVerse, onNextVerse, onSelectReciter, onSeek, onChangeVolume, onToggleMute, onChangePlaybackRate, onApplyRepeatMode, onUpdateHifzConfig, onSetVerseRepeatGoal, onRepeatSpecificVerse, onStartHifz, onOpenHifzPanel, onOpenVoiceManager, onToggleContinuousPlay, hifzVersesMap, onSetVerseHifzStatus }) {
 	const [mobileExpanded, setMobileExpanded] = (0, import_react.useState)(false);
 	const [repeatPopoverOpen, setRepeatPopoverOpen] = (0, import_react.useState)(false);
 	const playerRef = (0, import_react.useRef)(null);
@@ -23260,7 +23254,7 @@ function QuranAudioPlayer({ surahs, reciters, recitersLoading, activeReciter, ac
 	const displayedSurahId = isPlaying || sync.activeVerseKey ? activeSurahId : currentPageSurahId;
 	const activeSurah = surahs.find((s) => s.id === displayedSurahId);
 	const currentVerseNumber = sync.activeVerseKey ? parseVerseKey(sync.activeVerseKey).verseNumber : currentPageFirstVerseNumber;
-	const syncPrecisionLabel = activeReciter?.syncPrecision === "word" ? "Mot par mot" : "Verset par verset";
+	const syncPrecisionLabel = activeReciter?.playbackMode === "full_surah" ? "Sourate complète" : activeReciter?.syncPrecision === "word" ? "Mot par mot" : "Verset par verset";
 	const showRepeatStrip = repeatMode !== "none" || hifzSession.status === "playing" || hifzSession.status === "pausing_between" || hifzSession.status === "paused" || hifzSession.status === "completed";
 	const sessionSurah = surahs.find((s) => s.id === hifzSession.surahId);
 	const totalRangeVerses = Math.max(1, hifzSession.endVerse - hifzSession.startVerse + 1);
@@ -23497,6 +23491,13 @@ function QuranAudioPlayer({ surahs, reciters, recitersLoading, activeReciter, ac
 											loading: recitersLoading,
 											onSelectReciter
 										}),
+										onOpenVoiceManager && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: onOpenVoiceManager,
+											title: "Télécharger une voix hors-ligne ou rechercher un récitateur (+170 voix)",
+											className: "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-emerald-bg)] text-xs font-medium text-[var(--mushaf-ink)] whitespace-nowrap shrink-0 cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Voix" })]
+										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "hidden xl:flex items-center gap-1.5 text-[11px] text-[var(--mushaf-ink-muted)] whitespace-nowrap",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: syncPrecisionLabel }), !isPlaying && pendingPlayVerseKey ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -23643,7 +23644,7 @@ function QuranAudioPlayer({ surahs, reciters, recitersLoading, activeReciter, ac
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AudioProgress, {
 								currentTime,
 								duration,
-								disabled: activeReciter?.provider === "islamicnetwork",
+								disabled: activeReciter?.provider === "islamicnetwork" && activeReciter?.playbackMode !== "full_surah",
 								onSeek
 							})
 						}),
@@ -23655,6 +23656,1076 @@ function QuranAudioPlayer({ surahs, reciters, recitersLoading, activeReciter, ac
 				})]
 			})
 		]
+	});
+}
+// src/services/offlineAudioStorage.ts
+var AUDIO_CACHE_NAME = "al-quran-audio-offline-v1";
+var AUDIO_INDEX_KEY = "mushaf_offline_audio_index_v1";
+var AUDIO_META_DB_NAME = "al_quran_audio_meta_v1";
+var AUDIO_META_DB_VERSION = 1;
+var STORE_CHAPTER_AUDIO_META = "chapter_audio_meta";
+var BUNDLED_MISHARY_RECITER_ID = "qdc:7";
+var BUNDLED_MISHARY_SURAHS = [
+	1,
+	112,
+	113,
+	114
+];
+var audioDbPromise = null;
+function openAudioMetaDb() {
+	if (typeof indexedDB === "undefined") return Promise.resolve(null);
+	if (audioDbPromise) return audioDbPromise;
+	audioDbPromise = new Promise((resolve) => {
+		try {
+			const request = indexedDB.open(AUDIO_META_DB_NAME, AUDIO_META_DB_VERSION);
+			request.onupgradeneeded = () => {
+				const db = request.result;
+				if (!db.objectStoreNames.contains(STORE_CHAPTER_AUDIO_META)) db.createObjectStore(STORE_CHAPTER_AUDIO_META, { keyPath: "key" });
+			};
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => resolve(null);
+		} catch {
+			resolve(null);
+		}
+	});
+	return audioDbPromise;
+}
+function getChapterCacheKey(reciterId, surahId) {
+	return `/__offline_audio__/chapter/${encodeURIComponent(reciterId)}/${surahId}.mp3`;
+}
+function getVerseCacheKey(editionIdentifier, globalVerseId) {
+	return `/__offline_audio__/verse/${encodeURIComponent(editionIdentifier)}/${globalVerseId}.mp3`;
+}
+function isBundledMisharySurah(reciterId, surahId) {
+	return reciterId === "qdc:7" && BUNDLED_MISHARY_SURAHS.includes(surahId);
+}
+function getBundledMisharyAudioUrl(surahId) {
+	return `/audio/mishary/${surahId}.mp3`;
+}
+function readRawAudioIndex() {
+	try {
+		const raw = localStorage.getItem(AUDIO_INDEX_KEY);
+		if (!raw) return {};
+		const parsed = JSON.parse(raw);
+		const clean = {};
+		for (const [k, v] of Object.entries(parsed)) if (Array.isArray(v)) clean[k] = Array.from(new Set(v.map(Number).filter((n) => Number.isFinite(n) && n >= 1 && n <= 114))).sort((a, b) => a - b);
+		return clean;
+	} catch {
+		return {};
+	}
+}
+function writeRawAudioIndex(index) {
+	try {
+		localStorage.setItem(AUDIO_INDEX_KEY, JSON.stringify(index));
+	} catch {}
+}
+function getDownloadedAudioMap() {
+	const index = readRawAudioIndex();
+	const existingMishary = new Set(index["qdc:7"] ?? []);
+	for (const s of BUNDLED_MISHARY_SURAHS) existingMishary.add(s);
+	index[BUNDLED_MISHARY_RECITER_ID] = Array.from(existingMishary).sort((a, b) => a - b);
+	return index;
+}
+function getDownloadedSurahsForReciter(reciterId) {
+	return getDownloadedAudioMap()[reciterId] ?? [];
+}
+function markSurahAudioDownloaded(reciterId, surahId) {
+	const index = readRawAudioIndex();
+	const list = new Set(index[reciterId] ?? []);
+	list.add(surahId);
+	index[reciterId] = Array.from(list).sort((a, b) => a - b);
+	writeRawAudioIndex(index);
+}
+async function saveOfflineChapterAudioMeta(data) {
+	const db = await openAudioMetaDb();
+	if (!db) return;
+	const key = `${data.reciterId}:${data.chapterId}`;
+	return new Promise((resolve) => {
+		try {
+			const tx = db.transaction(STORE_CHAPTER_AUDIO_META, "readwrite");
+			tx.objectStore(STORE_CHAPTER_AUDIO_META).put({
+				key,
+				data,
+				updatedAt: Date.now()
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => resolve();
+		} catch {
+			resolve();
+		}
+	});
+}
+async function getOfflineChapterAudioMeta(reciterId, chapterId) {
+	const db = await openAudioMetaDb();
+	if (!db) return null;
+	const key = `${reciterId}:${chapterId}`;
+	return new Promise((resolve) => {
+		try {
+			const req = db.transaction(STORE_CHAPTER_AUDIO_META, "readonly").objectStore(STORE_CHAPTER_AUDIO_META).get(key);
+			req.onsuccess = () => {
+				resolve(req.result?.data ?? null);
+			};
+			req.onerror = () => resolve(null);
+		} catch {
+			resolve(null);
+		}
+	});
+}
+async function putAudioBlobInCache(cacheKey, response) {
+	if (typeof caches === "undefined") throw new Error("Cache hors-ligne non pris en charge par ce navigateur.");
+	await (await caches.open(AUDIO_CACHE_NAME)).put(cacheKey, response);
+}
+async function getAudioBlobUrlFromCache(cacheKey) {
+	if (typeof caches === "undefined") return null;
+	try {
+		const match = await (await caches.open(AUDIO_CACHE_NAME)).match(cacheKey);
+		if (!match) return null;
+		const blob = await match.blob();
+		if (!blob || blob.size === 0) return null;
+		return URL.createObjectURL(blob);
+	} catch {
+		return null;
+	}
+}
+async function resolveOfflineOrRemoteAudioUrl(reciterId, surahId, remoteUrl) {
+	if (isBundledMisharySurah(reciterId, surahId)) return {
+		url: getBundledMisharyAudioUrl(surahId),
+		isObjectUrl: false
+	};
+	const cachedBlobUrl = await getAudioBlobUrlFromCache(getChapterCacheKey(reciterId, surahId));
+	if (cachedBlobUrl) return {
+		url: cachedBlobUrl,
+		isObjectUrl: true
+	};
+	return {
+		url: remoteUrl,
+		isObjectUrl: false
+	};
+}
+async function resolveOfflineOrRemoteVerseAudioUrl(editionIdentifier, globalVerseId, remoteUrl) {
+	const cachedBlobUrl = await getAudioBlobUrlFromCache(getVerseCacheKey(editionIdentifier, globalVerseId));
+	if (cachedBlobUrl) return {
+		url: cachedBlobUrl,
+		isObjectUrl: true
+	};
+	return {
+		url: remoteUrl,
+		isObjectUrl: false
+	};
+}
+async function downloadReciterSurahOffline(reciter, surahId, getChapterMetaFn, fetchChapterAudioFn, onVerseProgress, signal) {
+	if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+	if (isBundledMisharySurah(reciter.id, surahId)) {
+		markSurahAudioDownloaded(reciter.id, surahId);
+		return;
+	}
+	const playbackMode = reciter.playbackMode ?? (reciter.provider === "qurancom" ? "chapter_segments" : "per_verse");
+	if (playbackMode === "chapter_segments" || playbackMode === "full_surah") {
+		const data = await fetchChapterAudioFn(reciter, surahId);
+		if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+		await saveOfflineChapterAudioMeta(data);
+		const response = await fetch(data.audioUrl, { signal });
+		if (!response.ok) throw new Error(`Impossible de télécharger la sourate ${surahId}.`);
+		const blob = await response.blob();
+		if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+		await putAudioBlobInCache(getChapterCacheKey(reciter.id, surahId), new Response(blob, {
+			status: 200,
+			headers: { "Content-Type": response.headers.get("Content-Type") ?? "audio/mpeg" }
+		}));
+		markSurahAudioDownloaded(reciter.id, surahId);
+		onVerseProgress?.(1, 1);
+		return;
+	}
+	if (!reciter.editionIdentifier) throw new Error("Identifiant du récitateur manquant.");
+	const versesMeta = await getChapterMetaFn(surahId);
+	const total = versesMeta.length;
+	let done = 0;
+	onVerseProgress?.(0, total);
+	const cache = typeof caches !== "undefined" ? await caches.open(AUDIO_CACHE_NAME) : null;
+	if (!cache) throw new Error("Stockage hors-ligne indisponible sur cet appareil.");
+	const BATCH_SIZE = 4;
+	for (let i = 0; i < versesMeta.length; i += BATCH_SIZE) {
+		if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+		const batch = versesMeta.slice(i, i + BATCH_SIZE);
+		await Promise.all(batch.map(async (verse) => {
+			const key = getVerseCacheKey(reciter.editionIdentifier, verse.id);
+			if (!await cache.match(key)) {
+				const url = `https://cdn.islamic.network/quran/audio/128/${reciter.editionIdentifier}/${verse.id}.mp3`;
+				const res = await fetch(url, { signal });
+				if (!res.ok) throw new Error(`Erreur téléchargement verset ${verse.verse_key}`);
+				const blob = await res.blob();
+				await cache.put(key, new Response(blob, {
+					status: 200,
+					headers: { "Content-Type": res.headers.get("Content-Type") ?? "audio/mpeg" }
+				}));
+			}
+			done += 1;
+			onVerseProgress?.(done, total);
+		}));
+	}
+	markSurahAudioDownloaded(reciter.id, surahId);
+}
+async function downloadFullReciterOffline(reciter, surahIds, getChapterMetaFn, fetchChapterAudioFn, onProgress, signal) {
+	const alreadyDownloaded = new Set(getDownloadedSurahsForReciter(reciter.id));
+	const totalSurahs = surahIds.length;
+	let completedSurahs = surahIds.filter((id) => alreadyDownloaded.has(id)).length;
+	for (const surahId of surahIds) {
+		if (signal.aborted) break;
+		if (alreadyDownloaded.has(surahId)) continue;
+		onProgress({
+			reciterId: reciter.id,
+			completedSurahs,
+			totalSurahs,
+			currentSurahId: surahId
+		});
+		await downloadReciterSurahOffline(reciter, surahId, getChapterMetaFn, fetchChapterAudioFn, (vDone, vTotal) => {
+			onProgress({
+				reciterId: reciter.id,
+				completedSurahs,
+				totalSurahs,
+				currentSurahId: surahId,
+				currentSurahVerseDone: vDone,
+				currentSurahVerseTotal: vTotal
+			});
+		}, signal);
+		alreadyDownloaded.add(surahId);
+		completedSurahs += 1;
+		onProgress({
+			reciterId: reciter.id,
+			completedSurahs,
+			totalSurahs,
+			currentSurahId: surahId
+		});
+	}
+	return completedSurahs;
+}
+async function deleteReciterOfflineAudio(reciterId, editionIdentifier) {
+	if (typeof caches !== "undefined") try {
+		const cache = await caches.open(AUDIO_CACHE_NAME);
+		const keys = await cache.keys();
+		const chapterPrefix = `/__offline_audio__/chapter/${encodeURIComponent(reciterId)}/`;
+		const versePrefix = editionIdentifier ? `/__offline_audio__/verse/${encodeURIComponent(editionIdentifier)}/` : null;
+		await Promise.all(keys.filter((req) => {
+			const pathname = new URL(req.url).pathname;
+			if (pathname.startsWith(chapterPrefix)) return true;
+			if (versePrefix && pathname.startsWith(versePrefix)) return true;
+			return false;
+		}).map((req) => cache.delete(req)));
+	} catch {}
+	const db = await openAudioMetaDb();
+	if (db) await new Promise((resolve) => {
+		try {
+			const tx = db.transaction(STORE_CHAPTER_AUDIO_META, "readwrite");
+			const store = tx.objectStore(STORE_CHAPTER_AUDIO_META);
+			const req = store.getAllKeys();
+			req.onsuccess = () => {
+				const allKeys = Array.isArray(req.result) ? req.result : [];
+				for (const k of allKeys) if (String(k).startsWith(`${reciterId}:`)) store.delete(k);
+			};
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => resolve();
+		} catch {
+			resolve();
+		}
+	});
+	const index = readRawAudioIndex();
+	if (reciterId === "qdc:7") index[reciterId] = [...BUNDLED_MISHARY_SURAHS];
+	else delete index[reciterId];
+	writeRawAudioIndex(index);
+}
+// src/services/audioService.ts
+var QURAN_API_BASE$1 = "https://api.quran.com/api/v4";
+var ALQURAN_CLOUD_AUDIO_API = "https://api.alquran.cloud/v1/edition/format/audio";
+var ISLAMIC_NETWORK_AUDIO_CDN = "https://cdn.islamic.network/quran/audio/128";
+var ISLAMIC_NETWORK_SURAH_CDN = "https://cdn.islamic.network/quran/audio-surah/128";
+var CUSTOM_RECITERS_STORAGE_KEY = "mushaf_custom_reciters_v1";
+var catalogCache = null;
+var misharyStarterCache = null;
+var navChapterMetaCache = null;
+var chapterAudioCache = /* @__PURE__ */ new Map();
+var chapterVerseMetaCache = /* @__PURE__ */ new Map();
+var RECITER_FRENCH_NAMES = {
+	"Mishari Rashid al-`Afasy": "Mishary Rashid Al-Afasy",
+	"Abdur-Rahman as-Sudais": "Abdul Rahman Al-Sudais",
+	"AbdulBaset AbdulSamad": "Abdul Basit Abdus Samad",
+	"Mohamed Siddiq al-Minshawi": "Muhammad Siddiq Al-Minshawi",
+	"Mahmoud Khalil Al-Husary": "Mahmoud Khalil Al-Husary",
+	"Hani ar-Rifai": "Hani Ar-Rifai",
+	"Abu Bakr al-Shatri": "Abu Bakr Al-Shatri",
+	"Sa`ud ash-Shuraym": "Saoud Al-Shuraim",
+	"Mohamed al-Tablawi": "Muhammad Al-Tablawi"
+};
+var WORD_SEGMENT_CAPABLE_QDC_IDS = /* @__PURE__ */ new Set([
+	1,
+	2,
+	3,
+	4,
+	5,
+	6,
+	7,
+	8,
+	9,
+	10,
+	12
+]);
+var FALLBACK_QDC_RECITATIONS = [
+	{
+		id: 7,
+		reciter_name: "Mishari Rashid al-`Afasy",
+		style: null
+	},
+	{
+		id: 2,
+		reciter_name: "AbdulBaset AbdulSamad",
+		style: "Murattal"
+	},
+	{
+		id: 1,
+		reciter_name: "AbdulBaset AbdulSamad",
+		style: "Mujawwad"
+	},
+	{
+		id: 3,
+		reciter_name: "Abdur-Rahman as-Sudais",
+		style: null
+	},
+	{
+		id: 9,
+		reciter_name: "Mohamed Siddiq al-Minshawi",
+		style: "Murattal"
+	},
+	{
+		id: 8,
+		reciter_name: "Mohamed Siddiq al-Minshawi",
+		style: "Mujawwad"
+	},
+	{
+		id: 6,
+		reciter_name: "Mahmoud Khalil Al-Husary",
+		style: null
+	},
+	{
+		id: 12,
+		reciter_name: "Mahmoud Khalil Al-Husary",
+		style: "Muallim"
+	},
+	{
+		id: 5,
+		reciter_name: "Hani ar-Rifai",
+		style: null
+	},
+	{
+		id: 4,
+		reciter_name: "Abu Bakr al-Shatri",
+		style: null
+	},
+	{
+		id: 10,
+		reciter_name: "Sa`ud ash-Shuraym",
+		style: null
+	},
+	{
+		id: 11,
+		reciter_name: "Mohamed al-Tablawi",
+		style: null
+	}
+];
+function normalizeSearchStr(text) {
+	return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u064B-\u065F\u0670]/g, "").replace(/[`'’-]/g, " ").replace(/\s+/g, " ").trim();
+}
+function getCustomReciters() {
+	try {
+		const raw = localStorage.getItem(CUSTOM_RECITERS_STORAGE_KEY);
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		return Array.isArray(parsed) ? parsed.map((r) => ({
+			...r,
+			isCustom: true,
+			available: true
+		})) : [];
+	} catch {
+		return [];
+	}
+}
+function persistCustomReciters(list) {
+	try {
+		localStorage.setItem(CUSTOM_RECITERS_STORAGE_KEY, JSON.stringify(list));
+	} catch {}
+}
+function saveCustomReciter(reciter) {
+	const existing = getCustomReciters();
+	const normalized = {
+		...reciter,
+		isCustom: true,
+		available: true
+	};
+	const next = [normalized, ...existing.filter((r) => r.id !== normalized.id)];
+	persistCustomReciters(next);
+	return next;
+}
+function removeCustomReciter(reciterId) {
+	const next = getCustomReciters().filter((r) => r.id !== reciterId);
+	persistCustomReciters(next);
+	return next;
+}
+async function loadBundledCatalog() {
+	if (catalogCache) return catalogCache;
+	try {
+		const res = await fetch("/data/reciters-catalog.json");
+		if (res.ok) {
+			const json = await res.json();
+			catalogCache = json;
+			return json;
+		}
+	} catch {}
+	return {
+		qdc: FALLBACK_QDC_RECITATIONS,
+		aqc: []
+	};
+}
+async function loadMisharyStarter() {
+	if (misharyStarterCache) return misharyStarterCache;
+	try {
+		const res = await fetch("/data/mishary-starter.json");
+		if (res.ok) {
+			const json = await res.json();
+			misharyStarterCache = json;
+			return json;
+		}
+	} catch {}
+	return {};
+}
+function mapQdcRecitation(rec) {
+	const displayName = RECITER_FRENCH_NAMES[rec.reciter_name] ?? rec.reciter_name;
+	const hasWordSync = WORD_SEGMENT_CAPABLE_QDC_IDS.has(rec.id);
+	return {
+		id: `qdc:${rec.id}`,
+		numericId: rec.id,
+		provider: "qurancom",
+		playbackMode: "chapter_segments",
+		name: displayName,
+		style: rec.style,
+		syncPrecision: hasWordSync ? "word" : "verse",
+		available: true
+	};
+}
+function mapAqcEdition(ed) {
+	if (ed.format !== "audio") return null;
+	const isSurahMode = ed.type === "surahbysurah";
+	const playbackMode = isSurahMode ? "full_surah" : "per_verse";
+	return {
+		id: `in:${ed.identifier}`,
+		editionIdentifier: ed.identifier,
+		provider: "islamicnetwork",
+		playbackMode,
+		name: ed.englishName || ed.name,
+		arabicName: ed.name,
+		style: isSurahMode ? "Sourate complète" : "Murattal",
+		syncPrecision: "verse",
+		available: true
+	};
+}
+async function getAvailableReciters() {
+	let qdcSource = [];
+	try {
+		const response = await fetch(`${QURAN_API_BASE$1}/resources/recitations`);
+		if (response.ok) {
+			const data = await response.json();
+			if (Array.isArray(data.recitations) && data.recitations.length > 0) qdcSource = data.recitations;
+		}
+	} catch {}
+	if (qdcSource.length === 0) {
+		const bundled = await loadBundledCatalog();
+		qdcSource = bundled.qdc.length > 0 ? bundled.qdc : FALLBACK_QDC_RECITATIONS;
+	}
+	const qdcReciters = qdcSource.map(mapQdcRecitation);
+	const preferredOrder = [
+		7,
+		2,
+		1,
+		3,
+		9,
+		8,
+		6,
+		12,
+		5,
+		4,
+		10,
+		11
+	];
+	qdcReciters.sort((a, b) => {
+		const idxA = preferredOrder.indexOf(a.numericId ?? 999);
+		const idxB = preferredOrder.indexOf(b.numericId ?? 999);
+		return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+	});
+	const extraDefaults = [{
+		id: "in:ar.mahermuaiqly",
+		editionIdentifier: "ar.mahermuaiqly",
+		provider: "islamicnetwork",
+		playbackMode: "per_verse",
+		name: "Maher Al-Muaiqly",
+		arabicName: "ماهر المعيقلي",
+		style: "Murattal",
+		syncPrecision: "verse",
+		available: true
+	}];
+	const defaults = [
+		...qdcReciters.slice(0, 4),
+		...extraDefaults,
+		...qdcReciters.slice(4)
+	];
+	const customReciters = getCustomReciters();
+	const seenIds = new Set(defaults.map((r) => r.id));
+	const merged = [...defaults];
+	for (const c of customReciters) if (!seenIds.has(c.id)) {
+		seenIds.add(c.id);
+		merged.push({
+			...c,
+			isCustom: true
+		});
+	}
+	return merged;
+}
+async function searchReciterCatalog(query) {
+	const bundled = await loadBundledCatalog();
+	let aqcList = bundled.aqc;
+	let qdcList = bundled.qdc;
+	if (typeof navigator === "undefined" || navigator.onLine) try {
+		const controller = new AbortController();
+		const timeout = window.setTimeout(() => controller.abort(), 3500);
+		const res = await fetch(ALQURAN_CLOUD_AUDIO_API, { signal: controller.signal });
+		window.clearTimeout(timeout);
+		if (res.ok) {
+			const json = await res.json();
+			if (Array.isArray(json.data) && json.data.length > 0) aqcList = json.data.filter((e) => e.language === "ar" && e.format === "audio");
+		}
+	} catch {}
+	const results = [];
+	const seenIds = /* @__PURE__ */ new Set();
+	for (const q of qdcList) {
+		const mapped = mapQdcRecitation(q);
+		if (!seenIds.has(mapped.id)) {
+			seenIds.add(mapped.id);
+			results.push(mapped);
+		}
+	}
+	for (const ed of aqcList) {
+		if (ed.identifier.endsWith("-2")) continue;
+		const mapped = mapAqcEdition(ed);
+		if (mapped && !seenIds.has(mapped.id)) {
+			seenIds.add(mapped.id);
+			results.push(mapped);
+		}
+	}
+	const normalizedQuery = normalizeSearchStr(query);
+	if (!normalizedQuery) return results;
+	const tokens = normalizedQuery.split(" ").filter(Boolean);
+	return results.filter((rec) => {
+		const haystack = normalizeSearchStr(`${rec.name} ${rec.arabicName ?? ""} ${rec.style ?? ""} ${rec.editionIdentifier ?? ""}`);
+		return tokens.every((t) => haystack.includes(t));
+	});
+}
+async function getChapterVerseMeta(chapterId) {
+	const cached = chapterVerseMetaCache.get(chapterId);
+	if (cached) return cached;
+	if (!navChapterMetaCache) try {
+		const res = await fetch("/data/nav-index.json");
+		if (res.ok) {
+			const json = await res.json();
+			if (json.chapterMeta) navChapterMetaCache = json.chapterMeta;
+		}
+	} catch {}
+	const bundledMeta = navChapterMetaCache?.[String(chapterId)];
+	if (bundledMeta && bundledMeta.length > 0) {
+		chapterVerseMetaCache.set(chapterId, bundledMeta);
+		return bundledMeta;
+	}
+	const all = [];
+	let page = 1;
+	let hasNext = true;
+	while (hasNext) {
+		const res = await fetch(`${QURAN_API_BASE$1}/verses/by_chapter/${chapterId}?per_page=300&page=${page}&fields=verse_key,verse_number,page_number`);
+		if (!res.ok) throw new Error(`Erreur chargement métadonnées sourate ${chapterId}`);
+		const json = await res.json();
+		all.push(...json.verses);
+		if (json.pagination?.next_page) page = json.pagination.next_page;
+		else hasNext = false;
+	}
+	chapterVerseMetaCache.set(chapterId, all);
+	return all;
+}
+async function getChapterAudio(reciter, chapterId) {
+	const cacheKey = `${reciter.id}:${chapterId}`;
+	const cached = chapterAudioCache.get(cacheKey);
+	if (cached) return cached;
+	if (isBundledMisharySurah(reciter.id, chapterId)) {
+		const starter = (await loadMisharyStarter())[String(chapterId)];
+		if (starter) {
+			const bundledResult = {
+				...starter,
+				audioUrl: getBundledMisharyAudioUrl(chapterId)
+			};
+			chapterAudioCache.set(cacheKey, bundledResult);
+			return bundledResult;
+		}
+	}
+	const offlineMeta = await getOfflineChapterAudioMeta(reciter.id, chapterId);
+	if (offlineMeta) {
+		chapterAudioCache.set(cacheKey, offlineMeta);
+		return offlineMeta;
+	}
+	if (reciter.provider === "qurancom" && reciter.numericId) {
+		const res = await fetch(`${QURAN_API_BASE$1}/chapter_recitations/${reciter.numericId}/${chapterId}?segments=true`);
+		if (!res.ok) throw new Error(`Audio indisponible pour ${reciter.name} (Sourate ${chapterId}).`);
+		const af = (await res.json()).audio_file;
+		if (!af?.audio_url) throw new Error(`Fichier audio introuvable pour ${reciter.name}.`);
+		let hasWordSegments = false;
+		const timestamps = (af.timestamps ?? []).map((t) => {
+			const cleanSegments = [];
+			if (Array.isArray(t.segments)) {
+				for (const seg of t.segments) if (Array.isArray(seg) && seg.length >= 3 && typeof seg[0] === "number" && typeof seg[1] === "number" && typeof seg[2] === "number") cleanSegments.push([
+					seg[0],
+					seg[1],
+					seg[2]
+				]);
+			}
+			if (cleanSegments.length > 0) hasWordSegments = true;
+			return {
+				verse_key: t.verse_key,
+				timestamp_from: t.timestamp_from,
+				timestamp_to: t.timestamp_to,
+				duration: t.duration,
+				segments: cleanSegments
+			};
+		});
+		const result = {
+			reciterId: reciter.id,
+			chapterId,
+			audioUrl: af.audio_url,
+			timestamps,
+			hasWordSegments
+		};
+		chapterAudioCache.set(cacheKey, result);
+		saveOfflineChapterAudioMeta(result);
+		return result;
+	}
+	if (reciter.playbackMode === "full_surah" && reciter.editionIdentifier) {
+		const result = {
+			reciterId: reciter.id,
+			chapterId,
+			audioUrl: getFullSurahAudioUrl(reciter.editionIdentifier, chapterId),
+			timestamps: [],
+			hasWordSegments: false
+		};
+		chapterAudioCache.set(cacheKey, result);
+		saveOfflineChapterAudioMeta(result);
+		return result;
+	}
+	const meta = await getChapterVerseMeta(chapterId);
+	const result = {
+		reciterId: reciter.id,
+		chapterId,
+		audioUrl: `${ISLAMIC_NETWORK_AUDIO_CDN}/${reciter.editionIdentifier}/${meta[0]?.id ?? 1}.mp3`,
+		timestamps: [],
+		hasWordSegments: false
+	};
+	chapterAudioCache.set(cacheKey, result);
+	return result;
+}
+function getPerVerseAudioUrl(editionIdentifier, globalVerseId) {
+	return `${ISLAMIC_NETWORK_AUDIO_CDN}/${editionIdentifier}/${globalVerseId}.mp3`;
+}
+function getFullSurahAudioUrl(editionIdentifier, surahId) {
+	return `${ISLAMIC_NETWORK_SURAH_CDN}/${editionIdentifier}/${surahId}.mp3`;
+}
+// src/components/audio/VoiceManagerModal.tsx
+function getSyncModeLabel(reciter) {
+	if (reciter.playbackMode === "full_surah") return "Sourate complète";
+	if (reciter.syncPrecision === "word") return "Mot par mot";
+	return "Verset par verset";
+}
+function VoiceManagerModal({ isOpen, onClose, surahs, reciters, activeReciter, downloadedMap, downloadingState, downloadingSingleKey, statusMessage, onSelectReciter, onAddCustomReciter, onRemoveCustomReciter, onDownloadSurah, onDownloadFullVoice, onCancelDownload, onDeleteVoiceOffline }) {
+	const [tab, setTab] = (0, import_react.useState)("offline");
+	const [selectedVoiceId, setSelectedVoiceId] = (0, import_react.useState)(activeReciter?.id ?? "qdc:7");
+	const [surahQuery, setSurahQuery] = (0, import_react.useState)("");
+	const [catalogQuery, setCatalogQuery] = (0, import_react.useState)("");
+	const [catalogResults, setCatalogResults] = (0, import_react.useState)([]);
+	const [catalogLoading, setCatalogLoading] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		if (isOpen && activeReciter) setSelectedVoiceId(activeReciter.id);
+	}, [isOpen, activeReciter]);
+	(0, import_react.useEffect)(() => {
+		if (!isOpen) return;
+		const onKeyDown = (e) => {
+			if (e.key === "Escape") onClose();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [isOpen, onClose]);
+	(0, import_react.useEffect)(() => {
+		if (!isOpen || tab !== "search") return;
+		let active = true;
+		setCatalogLoading(true);
+		const timer = window.setTimeout(() => {
+			searchReciterCatalog(catalogQuery).then((list) => {
+				if (active) setCatalogResults(list);
+			}).finally(() => {
+				if (active) setCatalogLoading(false);
+			});
+		}, 150);
+		return () => {
+			active = false;
+			window.clearTimeout(timer);
+		};
+	}, [
+		isOpen,
+		tab,
+		catalogQuery
+	]);
+	const installedIds = (0, import_react.useMemo)(() => new Set(reciters.map((r) => r.id)), [reciters]);
+	const managedReciter = (0, import_react.useMemo)(() => reciters.find((r) => r.id === selectedVoiceId) ?? activeReciter ?? reciters[0] ?? null, [
+		reciters,
+		selectedVoiceId,
+		activeReciter
+	]);
+	const downloadedSurahs = (0, import_react.useMemo)(() => {
+		if (!managedReciter) return /* @__PURE__ */ new Set();
+		return new Set(downloadedMap[managedReciter.id] ?? []);
+	}, [downloadedMap, managedReciter]);
+	const filteredSurahs = (0, import_react.useMemo)(() => {
+		const q = surahQuery.trim().toLowerCase();
+		if (!q) return surahs;
+		return surahs.filter((s) => String(s.id) === q || s.name_simple.toLowerCase().includes(q) || s.translated_name.name.toLowerCase().includes(q) || s.name_arabic.includes(q));
+	}, [surahs, surahQuery]);
+	if (!isOpen) return null;
+	const isDownloadingThisReciter = downloadingState !== null && managedReciter !== null && downloadingState.reciterId === managedReciter.id;
+	const isDownloadingAny = downloadingState !== null || downloadingSingleKey !== null;
+	const downloadedCount = downloadedSurahs.size;
+	const isVoiceComplete = downloadedCount >= 114;
+	const progressPct = isDownloadingThisReciter ? Math.min(100, Math.round(downloadingState.completedSurahs / Math.max(1, downloadingState.totalSurahs) * 100)) : Math.min(100, Math.round(downloadedCount / 114 * 100));
+	const canDeleteOffline = managedReciter !== null && (managedReciter.id === "qdc:7" ? downloadedCount > BUNDLED_MISHARY_SURAHS.length : downloadedCount > 0);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "fixed inset-0 bg-black/50 backdrop-blur-[1px]",
+			onClick: onClose,
+			"aria-hidden": "true"
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			role: "dialog",
+			"aria-modal": "true",
+			"aria-labelledby": "voice-manager-title",
+			className: "relative z-10 flex flex-col w-full max-w-2xl max-h-[88dvh] rounded-xl bg-[var(--mushaf-paper)] border border-[var(--mushaf-border)] shadow-2xl overflow-hidden",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[var(--mushaf-border)] shrink-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2.5 min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-5 h-5 text-[var(--mushaf-emerald)] shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+								id: "voice-manager-title",
+								className: "font-display text-xl sm:text-2xl font-semibold text-[var(--mushaf-ink)] leading-tight truncate",
+								children: "Voix & Audio hors-ligne"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-[var(--mushaf-ink-muted)] truncate",
+								children: "Téléchargez la voix de votre choix ou ajoutez parmi +170 récitateurs"
+							})]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						"aria-label": "Fermer le gestionnaire de voix",
+						className: "inline-flex items-center justify-center w-9 h-9 rounded-lg text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] cursor-pointer shrink-0",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-5 h-5" })
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "px-4 sm:px-5 pt-3 shrink-0",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--mushaf-paper-edge)]",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setTab("offline"),
+							className: `py-2 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${tab === "offline" ? "bg-[var(--mushaf-paper)] text-[var(--mushaf-ink)] shadow-sm" : "text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]"}`,
+							children: [
+								"Mes voix & Hors-ligne (",
+								reciters.length,
+								")"
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setTab("search"),
+							className: `inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer ${tab === "search" ? "bg-[var(--mushaf-paper)] text-[var(--mushaf-ink)] shadow-sm" : "text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]"}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Rechercher (+170 voix)" })]
+						})]
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex-1 min-h-0 flex flex-col p-4 sm:p-5 space-y-3.5 overflow-hidden",
+					children: [tab === "offline" && managedReciter && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-xl border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/50 p-3.5 space-y-3 shrink-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex-1 min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										htmlFor: "voice-manager-reciter-select",
+										className: "block text-[11px] font-medium text-[var(--mushaf-ink-muted)] mb-1",
+										children: "Récitateur sélectionné"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+										id: "voice-manager-reciter-select",
+										value: managedReciter.id,
+										onChange: (e) => {
+											setSelectedVoiceId(e.target.value);
+											onSelectReciter(e.target.value);
+										},
+										className: "w-full px-3 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-xs sm:text-sm font-medium text-[var(--mushaf-ink)] cursor-pointer",
+										children: reciters.map((r) => {
+											const cnt = downloadedMap[r.id]?.length ?? 0;
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("option", {
+												value: r.id,
+												children: [
+													r.name,
+													r.style ? ` (${r.style})` : "",
+													" — ",
+													getSyncModeLabel(r),
+													" (",
+													cnt,
+													"/114)"
+												]
+											}, r.id);
+										})
+									})]
+								}), managedReciter.isCustom && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => onRemoveCustomReciter(managedReciter.id),
+									className: "inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-[var(--mushaf-border)] hover:text-red-600 text-xs font-medium text-[var(--mushaf-ink-muted)] cursor-pointer self-end",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Retirer de ma liste" })]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between text-xs tabular-nums",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "font-medium text-[var(--mushaf-ink)]",
+											children: managedReciter.id === "qdc:7" && downloadedCount === 4 ? "4 sourates incluses hors-ligne (Al-Fâtiha + 3 Qul)" : `${downloadedCount} / 114 sourates disponibles hors-ligne`
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[var(--mushaf-ink-muted)]",
+											children: [progressPct, "%"]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "w-full h-1.5 rounded-full bg-[var(--mushaf-border)] overflow-hidden",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "h-full bg-[var(--mushaf-emerald)] transition-all duration-300",
+											style: { width: `${progressPct}%` }
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap items-center gap-2 pt-0.5",
+										children: [isDownloadingThisReciter ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: onCancelDownload,
+											className: "flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-xs font-medium text-[var(--mushaf-ink)] cursor-pointer",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin text-[var(--mushaf-emerald)]" }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "tabular-nums",
+													children: [
+														"Sourate ",
+														downloadingState.currentSurahId,
+														downloadingState.currentSurahVerseTotal ? ` (${downloadingState.currentSurahVerseDone ?? 0}/${downloadingState.currentSurahVerseTotal} v.)` : "",
+														" ",
+														"· ",
+														downloadingState.completedSurahs,
+														"/",
+														114
+													]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, { className: "w-3 h-3 fill-current ml-1" }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Arrêter" })
+											]
+										}) : isVoiceComplete ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex-1 inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] text-xs font-medium",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Voix complète prête hors-ligne (114/114)" })]
+										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											disabled: isDownloadingAny,
+											onClick: () => onDownloadFullVoice(managedReciter),
+											className: "flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] disabled:opacity-50 text-[#faf6ec] text-xs font-medium cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: downloadedCount > 0 ? `Télécharger le reste (${downloadedCount}/114)` : "Télécharger toute la voix (114 sourates)" })]
+										}), canDeleteOffline && !isDownloadingThisReciter && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => void onDeleteVoiceOffline(managedReciter),
+											title: "Libérer l'espace de stockage de cette voix",
+											className: "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--mushaf-border)] hover:bg-[var(--mushaf-paper)] text-xs font-medium text-[var(--mushaf-ink-muted)] hover:text-red-600 cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Supprimer" })]
+										})]
+									}),
+									statusMessage && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11px] text-[var(--mushaf-ink-muted)]",
+										children: statusMessage
+									})
+								]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative shrink-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-[var(--mushaf-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								value: surahQuery,
+								onChange: (e) => setSurahQuery(e.target.value),
+								placeholder: "Filtrer une sourate à télécharger individuellement…",
+								"aria-label": "Filtrer les sourates",
+								className: "w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-xs sm:text-sm text-[var(--mushaf-ink)]"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex-1 min-h-0 overflow-y-auto mushaf-scroll divide-y divide-[var(--mushaf-border)] rounded-xl border border-[var(--mushaf-border)]",
+							children: filteredSurahs.map((s) => {
+								const isCached = downloadedSurahs.has(s.id);
+								const isBundled = managedReciter.id === "qdc:7" && BUNDLED_MISHARY_SURAHS.includes(s.id);
+								const isSingleBusy = downloadingSingleKey === `${managedReciter.id}:${s.id}` || isDownloadingThisReciter && downloadingState?.currentSurahId === s.id;
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "min-w-0 flex items-center gap-2.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "w-7 text-center font-semibold text-[var(--mushaf-gold)] tabular-nums shrink-0",
+											children: s.id
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "font-medium text-[var(--mushaf-ink)] truncate",
+												children: [
+													s.name_simple,
+													" ",
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "text-[var(--mushaf-ink-muted)] font-normal",
+														children: ["· ", s.translated_name.name]
+													})
+												]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "text-[11px] text-[var(--mushaf-ink-muted)] tabular-nums",
+												children: [s.verses_count, " versets"]
+											})]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "shrink-0",
+										children: isBundled ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] text-[11px] font-medium",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Inclus" })]
+										}) : isCached ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] text-[11px] font-medium",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hors-ligne" })]
+										}) : isSingleBusy ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-1 px-2.5 py-1 text-[11px] text-[var(--mushaf-ink-muted)]",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "En cours…" })]
+										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											disabled: isDownloadingAny,
+											onClick: () => void onDownloadSurah(managedReciter, s.id),
+											className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--mushaf-border)] hover:bg-[var(--mushaf-paper-edge)] disabled:opacity-40 text-[11px] font-medium text-[var(--mushaf-ink)] cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3 h-3 text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Télécharger" })]
+										})
+									})]
+								}, s.id);
+							})
+						})
+					] }), tab === "search" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative shrink-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-[var(--mushaf-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: catalogQuery,
+							onChange: (e) => setCatalogQuery(e.target.value),
+							placeholder: "Ex : Yasser Al-Dosari, Nasser Al-Qatami, Khalid Al-Jalil, Al-Ajmi, ياسر الدوسري…",
+							"aria-label": "Rechercher un récitateur dans le catalogue",
+							className: "w-full pl-9 pr-3 py-2.5 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-xs sm:text-sm text-[var(--mushaf-ink)]"
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex-1 min-h-0 overflow-y-auto mushaf-scroll divide-y divide-[var(--mushaf-border)] rounded-xl border border-[var(--mushaf-border)]",
+						children: catalogLoading && catalogResults.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "p-8 text-center text-xs text-[var(--mushaf-ink-muted)]",
+							children: "Chargement du catalogue (+170 récitateurs)…"
+						}) : catalogResults.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-8 text-center text-xs text-[var(--mushaf-ink-muted)]",
+							children: [
+								"Aucun récitateur trouvé pour « ",
+								catalogQuery,
+								" ». Essayez un nom en anglais ou en arabe (ex : Dosari, Qatami, Jalil, Kazabri, Abbad)."
+							]
+						}) : catalogResults.map((rec) => {
+							const isInstalled = installedIds.has(rec.id);
+							const isActive = activeReciter?.id === rec.id;
+							const offlineCount = downloadedMap[rec.id]?.length ?? 0;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-3 text-xs",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0 space-y-0.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2 flex-wrap",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "font-semibold text-[var(--mushaf-ink)]",
+											children: rec.name
+										}), rec.arabicName && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											dir: "rtl",
+											className: "font-quran text-sm text-[var(--mushaf-ink-muted)]",
+											children: rec.arabicName
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "text-[11px] text-[var(--mushaf-ink-muted)] flex items-center gap-2 flex-wrap",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: getSyncModeLabel(rec) }), offlineCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											"aria-hidden": "true",
+											children: "·"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[var(--mushaf-emerald)] font-medium tabular-nums",
+											children: [offlineCount, "/114 hors-ligne"]
+										})] })]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex items-center gap-1.5 shrink-0",
+									children: isInstalled ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											onSelectReciter(rec.id);
+											setSelectedVoiceId(rec.id);
+											setTab("offline");
+										},
+										className: `inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-[11px] font-medium cursor-pointer ${isActive ? "border-[var(--mushaf-emerald)] bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)]" : "border-[var(--mushaf-border)] text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)]"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isActive ? "Actif · Gérer" : "Télécharger" })]
+									}), reciters.find((r) => r.id === rec.id)?.isCustom && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => onRemoveCustomReciter(rec.id),
+										"aria-label": `Retirer ${rec.name}`,
+										className: "p-1.5 rounded-md border border-[var(--mushaf-border)] text-[var(--mushaf-ink-muted)] hover:text-red-600 cursor-pointer",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" })
+									})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											onAddCustomReciter(rec, true);
+											setSelectedVoiceId(rec.id);
+										},
+										className: "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] hover:bg-[var(--mushaf-paper-edge)] text-[11px] font-medium text-[var(--mushaf-ink)] cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ajouter" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											onAddCustomReciter(rec, true);
+											setSelectedVoiceId(rec.id);
+											setTab("offline");
+										},
+										className: "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-[11px] font-medium cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Installer & Hors-ligne" })]
+									})] })
+								})]
+							}, rec.id);
+						})
+					})] })]
+				})
+			]
+		})]
 	});
 }
 // src/components/mushaf/VerseHighlight.tsx
@@ -24950,35 +26021,20 @@ var COVER_THUMB_URL = "/src/assets/images/mushaf_emerald_cover_1794837932534.jpg
 function normalizeSearch$2(value) {
 	return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u064B-\u065F\u0670]/g, "").trim();
 }
-function MushafHome({ surahs, surahsLoading, surahsById, lastRead, cachedPagesCount, isAllOffline, isDownloadingAll, downloadingSurahs, offlineStatusMessage, isSurahOffline, onSelectSurah, onOpenMushaf, onDownloadAll, onCancelDownloadAll, onDownloadSurah }) {
+function MushafHome({ surahs, surahsLoading, surahsById, lastRead, activeReciterName, activeReciterOfflineCount, onSelectSurah, onOpenMushaf, onOpenVoiceManager }) {
 	const [query, setQuery] = (0, import_react.useState)("");
-	const [filterMode, setFilterMode] = (0, import_react.useState)("all");
-	const offlineSurahsCount = (0, import_react.useMemo)(() => {
-		let count = 0;
-		for (const s of surahs) if (isSurahOffline(s)) count += 1;
-		return count;
-	}, [surahs, isSurahOffline]);
 	const filteredSurahs = (0, import_react.useMemo)(() => {
 		const q = normalizeSearch$2(query);
-		return surahs.filter((s) => {
-			if (filterMode === "offline" && !isSurahOffline(s)) return false;
-			if (!q) return true;
-			return String(s.id) === q || normalizeSearch$2(s.name_simple).includes(q) || normalizeSearch$2(s.name_complex).includes(q) || normalizeSearch$2(s.translated_name.name).includes(q) || normalizeSearch$2(s.name_arabic).includes(q);
-		});
-	}, [
-		surahs,
-		query,
-		filterMode,
-		isSurahOffline
-	]);
+		if (!q) return surahs;
+		return surahs.filter((s) => String(s.id) === q || normalizeSearch$2(s.name_simple).includes(q) || normalizeSearch$2(s.name_complex).includes(q) || normalizeSearch$2(s.translated_name.name).includes(q) || normalizeSearch$2(s.name_arabic).includes(q));
+	}, [surahs, query]);
 	const lastSurah = lastRead ? surahsById[lastRead.surahId] : void 0;
-	const progressPercent = Math.min(100, Math.round(cachedPagesCount / 604 * 100));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "w-full h-full max-w-5xl mx-auto flex flex-col min-h-0 gap-3",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
 				className: "shrink-0 rounded-xl border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] shadow-sm p-3.5 sm:p-4",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex flex-col md:flex-row md:items-center justify-between gap-3.5",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex items-center gap-3 min-w-0",
@@ -25006,14 +26062,22 @@ function MushafHome({ surahs, surahsLoading, surahsById, lastRead, cachedPagesCo
 								children: "AL-QURAN — Les 114 Sourates"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 								className: "text-xs text-[var(--mushaf-ink-muted)] mt-0.5 flex items-center gap-1.5 flex-wrap",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "604 pages du Mushaf de Médine ·" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "inline-flex items-center gap-1 tabular-nums font-medium text-[var(--mushaf-ink)]",
-									children: [
-										isAllOffline && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)] shrink-0" }),
-										offlineSurahsCount,
-										"/114 sourates prêtes hors-ligne"
-									]
-								})]
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)] shrink-0" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "604 pages & 114 sourates prêtes hors-ligne" }),
+									activeReciterName && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										"aria-hidden": "true",
+										children: "·"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "tabular-nums truncate",
+										children: [
+											activeReciterName,
+											" (",
+											activeReciterOfflineCount,
+											"/114 audio)"
+										]
+									})] })
+								]
 							})]
 						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -25021,8 +26085,8 @@ function MushafHome({ surahs, surahsLoading, surahsById, lastRead, cachedPagesCo
 						children: [lastRead && lastRead.pageNumber > 1 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => onOpenMushaf(lastRead.pageNumber),
-							className: "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/60 hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+							className: "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium shadow-sm transition-colors cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
 								"Reprendre · p.",
 								lastRead.pageNumber,
 								lastSurah ? ` (${lastSurah.name_simple})` : ""
@@ -25030,82 +26094,26 @@ function MushafHome({ surahs, surahsLoading, surahsById, lastRead, cachedPagesCo
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: () => onOpenMushaf(1),
-							className: "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/60 hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BookOpen, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ouvrir le Mushaf" })]
-						}), isAllOffline ? null : isDownloadingAll ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: onCancelDownloadAll,
-							className: "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin text-[var(--mushaf-emerald)]" }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "tabular-nums",
-									children: [
-										cachedPagesCount,
-										"/",
-										604,
-										" (",
-										progressPercent,
-										"%)"
-									]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, { className: "w-3 h-3 fill-current ml-1 text-[var(--mushaf-ink-muted)]" }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Arrêter" })
-							]
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: onDownloadAll,
 							className: "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium shadow-sm transition-colors cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: cachedPagesCount > 0 ? `Télécharger tout hors-ligne (${progressPercent}%)` : "Télécharger les sourates hors-ligne" })]
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BookOpen, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ouvrir le Mushaf" })]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onOpenVoiceManager,
+							className: "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/60 hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Voix & Audio hors-ligne" })]
 						})]
 					})]
-				}), (isDownloadingAll || offlineStatusMessage) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "mt-3 pt-2.5 border-t border-[var(--mushaf-border)] space-y-1.5",
-					children: [isDownloadingAll && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "w-full h-1.5 rounded-full bg-[var(--mushaf-paper-edge)] overflow-hidden",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "h-full bg-[var(--mushaf-emerald)] transition-all duration-300",
-							style: { width: `${progressPercent}%` }
-						})
-					}), offlineStatusMessage && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-[11px] text-[var(--mushaf-ink-muted)]",
-						children: offlineStatusMessage
-					})]
-				})]
+				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-2",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "relative flex-1",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-[var(--mushaf-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-						type: "text",
-						value: query,
-						onChange: (e) => setQuery(e.target.value),
-						placeholder: "Rechercher une sourate (nom arabe, français ou n° 1–114)…",
-						"aria-label": "Rechercher une sourate",
-						className: "w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-sm text-[var(--mushaf-ink)] placeholder:text-[var(--mushaf-ink-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)]"
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "grid grid-cols-2 gap-1 p-1 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] shrink-0",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: () => setFilterMode("all"),
-						className: `px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${filterMode === "all" ? "bg-[#0d4a34] text-[#faf6ec]" : "text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]"}`,
-						children: [
-							"Toutes (",
-							surahs.length || 114,
-							")"
-						]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: () => setFilterMode("offline"),
-						className: `inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${filterMode === "offline" ? "bg-[#0d4a34] text-[#faf6ec]" : "text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]"}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WifiOff, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-							"Hors-ligne (",
-							offlineSurahsCount,
-							")"
-						] })]
-					})]
+				className: "shrink-0 relative",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-[var(--mushaf-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					value: query,
+					onChange: (e) => setQuery(e.target.value),
+					placeholder: "Rechercher une sourate (nom arabe, français ou n° 1–114)…",
+					"aria-label": "Rechercher une sourate",
+					className: "w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-sm text-[var(--mushaf-ink)] placeholder:text-[var(--mushaf-ink-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)]"
 				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -25115,28 +26123,23 @@ function MushafHome({ surahs, surahsLoading, surahsById, lastRead, cachedPagesCo
 					children: Array.from({ length: 12 }).map((_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-[72px] rounded-xl border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/70 animate-pulse" }, idx))
 				}) : filteredSurahs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "rounded-xl border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] p-8 text-center",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
 						className: "text-sm text-[var(--mushaf-ink-muted)]",
-						children: filterMode === "offline" && offlineSurahsCount === 0 ? "Aucune sourate n’est encore téléchargée hors-ligne. Cliquez sur « Télécharger les sourates hors-ligne » ci-dessus ou téléchargez une sourate individuellement." : `Aucune sourate trouvée pour « ${query} ».`
+						children: [
+							"Aucune sourate trouvée pour « ",
+							query,
+							" »."
+						]
 					})
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "grid grid-cols-1 md:grid-cols-2 gap-2.5 pb-2",
 					children: filteredSurahs.map((surah) => {
 						const revPlace = surah.revelation_place === "makkah" ? "Mecquoise" : "Médinoise";
-						const offlineReady = isSurahOffline(surah);
-						const downloading = downloadingSurahs[surah.id];
 						const isLastReadSurah = lastRead?.surahId === surah.id;
-						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
 							onClick: () => onSelectSurah(surah.id),
-							onKeyDown: (e) => {
-								if (e.key === "Enter" || e.key === " ") {
-									e.preventDefault();
-									onSelectSurah(surah.id);
-								}
-							},
-							role: "button",
-							tabIndex: 0,
-							className: `group flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)] ${isLastReadSurah ? "border-[var(--mushaf-emerald)]/45 bg-[var(--mushaf-emerald-bg)]/60" : "border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-paper-edge)]/65"}`,
+							className: `group flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)] ${isLastReadSurah ? "border-[var(--mushaf-emerald)]/45 bg-[var(--mushaf-emerald-bg)]/60" : "border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-paper-edge)]/65"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-3 min-w-0 flex-1",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -25172,36 +26175,10 @@ function MushafHome({ surahs, surahsLoading, surahsById, lastRead, cachedPagesCo
 										]
 									})]
 								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center gap-2 shrink-0",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									dir: "rtl",
-									className: "font-quran text-lg sm:text-xl text-[var(--mushaf-ink)] leading-none",
-									children: surah.name_arabic
-								}), offlineReady ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									title: "Disponible hors-ligne",
-									"aria-label": `${surah.name_simple} disponible hors-ligne`,
-									className: "inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)]",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-4 h-4" })
-								}) : downloading ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									title: `Téléchargement ${downloading.done}/${downloading.total}`,
-									className: "inline-flex items-center gap-1 px-2 h-8 rounded-lg bg-[var(--mushaf-paper-edge)] text-[11px] font-medium text-[var(--mushaf-ink)] tabular-nums",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-										downloading.done,
-										"/",
-										downloading.total
-									] })]
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: (e) => {
-										e.stopPropagation();
-										onDownloadSurah(surah);
-									},
-									title: `Télécharger ${surah.name_simple} hors-ligne`,
-									"aria-label": `Télécharger ${surah.name_simple} hors-ligne`,
-									className: "inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-emerald-bg)] hover:border-[var(--mushaf-emerald)]/40 text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-emerald)] transition-colors cursor-pointer",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-4 h-4" })
-								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								dir: "rtl",
+								className: "font-quran text-lg sm:text-xl text-[var(--mushaf-ink)] leading-none shrink-0",
+								children: surah.name_arabic
 							})]
 						}, surah.id);
 					})
@@ -25751,22 +26728,6 @@ async function getOfflinePagesCount() {
 		}
 	});
 }
-async function getOfflineStoredPageNumbers() {
-	const db = await openOfflineDb();
-	if (!db) return /* @__PURE__ */ new Set();
-	return new Promise((resolve) => {
-		try {
-			const req = db.transaction(STORE_PAGES, "readonly").objectStore(STORE_PAGES).getAllKeys();
-			req.onsuccess = () => {
-				const keys = Array.isArray(req.result) ? req.result : [];
-				resolve(new Set(keys.map((k) => Number(k)).filter(Number.isFinite)));
-			};
-			req.onerror = () => resolve(/* @__PURE__ */ new Set());
-		} catch {
-			resolve(/* @__PURE__ */ new Set());
-		}
-	});
-}
 async function saveOfflineMeta(key, value) {
 	const db = await openOfflineDb();
 	if (!db) return;
@@ -25846,7 +26807,7 @@ function registerOfflineServiceWorker() {
 	} catch {}
 }
 // src/services/quranApi.ts
-var QURAN_API_BASE$1 = "https://api.quran.com/api/v4";
+var QURAN_API_BASE = "https://api.quran.com/api/v4";
 var AVAILABLE_TRANSLATIONS = [
 	{
 		id: 136,
@@ -25869,32 +26830,83 @@ var AVAILABLE_TRANSLATIONS = [
 ];
 var pageCache = /* @__PURE__ */ new Map();
 var inFlightPageRequests = /* @__PURE__ */ new Map();
+var loadedBlockPromises = /* @__PURE__ */ new Map();
 var chaptersCache = null;
 var chaptersPromise = null;
 var juzsCache = null;
-var juzPageCache = /* @__PURE__ */ new Map();
-var hizbPageCache = /* @__PURE__ */ new Map();
-var rubPageCache = /* @__PURE__ */ new Map();
-var versePageCache = /* @__PURE__ */ new Map();
-async function fetchJson(url) {
-	const response = await fetch(url);
-	if (!response.ok) throw new Error(`Erreur API Coran (${response.status})`);
+var navIndexCache = null;
+var navIndexPromise = null;
+var searchIndexCache = null;
+var searchIndexPromise = null;
+async function fetchJson(url, signal) {
+	const response = await fetch(url, { signal });
+	if (!response.ok) throw new Error(`Erreur chargement Coran (${response.status})`);
 	return await response.json();
+}
+function getBlockFilenameForPage(page) {
+	const start = Math.floor((page - 1) / 30) * 30 + 1;
+	const end = Math.min(604, start + 29);
+	const pad = (n) => String(n).padStart(3, "0");
+	return `/data/pages-${pad(start)}-${pad(end)}.json`;
+}
+async function ensureBlockLoaded(page) {
+	const filename = getBlockFilenameForPage(page);
+	const existing = loadedBlockPromises.get(filename);
+	if (existing) return existing;
+	const task = fetchJson(filename).then((block) => {
+		for (const [key, pgData] of Object.entries(block)) {
+			const num = Number(key);
+			if (Number.isFinite(num) && pgData?.verses?.length) pageCache.set(num, pgData);
+		}
+	}).catch((err) => {
+		loadedBlockPromises.delete(filename);
+		throw err;
+	});
+	loadedBlockPromises.set(filename, task);
+	return task;
+}
+async function getNavIndex() {
+	if (navIndexCache) return navIndexCache;
+	if (navIndexPromise) return navIndexPromise;
+	navIndexPromise = fetchJson("/data/nav-index.json").then((data) => {
+		navIndexCache = data;
+		return data;
+	}).finally(() => {
+		navIndexPromise = null;
+	});
+	return navIndexPromise;
+}
+async function getLocalSearchIndex() {
+	if (searchIndexCache) return searchIndexCache;
+	if (searchIndexPromise) return searchIndexPromise;
+	searchIndexPromise = fetchJson("/data/search-index.json").then((rows) => {
+		searchIndexCache = rows;
+		return rows;
+	}).finally(() => {
+		searchIndexPromise = null;
+	});
+	return searchIndexPromise;
+}
+function normalizeTextForSearch(value) {
+	return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").trim();
 }
 async function getChapters() {
 	if (chaptersCache) return chaptersCache;
 	if (chaptersPromise) return chaptersPromise;
 	chaptersPromise = (async () => {
+		try {
+			const local = await fetchJson("/data/chapters.json");
+			if (Array.isArray(local) && local.length > 0) {
+				chaptersCache = local;
+				return local;
+			}
+		} catch {}
 		const offline = await getOfflineMeta("chapters");
 		if (offline && offline.length > 0) {
 			chaptersCache = offline;
-			fetchJson(`${QURAN_API_BASE$1}/chapters?language=fr`).then((data) => {
-				chaptersCache = data.chapters;
-				saveOfflineMeta("chapters", data.chapters);
-			}).catch(() => {});
 			return offline;
 		}
-		const data = await fetchJson(`${QURAN_API_BASE$1}/chapters?language=fr`);
+		const data = await fetchJson(`${QURAN_API_BASE}/chapters?language=fr`);
 		chaptersCache = data.chapters;
 		saveOfflineMeta("chapters", data.chapters);
 		return data.chapters;
@@ -25905,12 +26917,19 @@ async function getChapters() {
 }
 async function getJuzs() {
 	if (juzsCache) return juzsCache;
+	try {
+		const local = await fetchJson("/data/juzs.json");
+		if (Array.isArray(local) && local.length > 0) {
+			juzsCache = local;
+			return local;
+		}
+	} catch {}
 	const offline = await getOfflineMeta("juzs");
 	if (offline && offline.length > 0) {
 		juzsCache = offline;
 		return offline;
 	}
-	const data = await fetchJson(`${QURAN_API_BASE$1}/juzs`);
+	const data = await fetchJson(`${QURAN_API_BASE}/juzs`);
 	const seen = /* @__PURE__ */ new Set();
 	const unique = [];
 	for (const j of data.juzs) if (!seen.has(j.juz_number)) {
@@ -25929,41 +26948,33 @@ async function getMushafPage(pageNumber) {
 	const existing = inFlightPageRequests.get(page);
 	if (existing) return existing;
 	const request = (async () => {
+		try {
+			await ensureBlockLoaded(page);
+			const fromBundle = pageCache.get(page);
+			if (fromBundle) return fromBundle;
+		} catch {}
 		const offline = await getOfflinePage(page);
-		const hasQpcHafs = Boolean(offline?.verses?.[0]?.words?.[0]?.text_qpc_hafs);
-		const isOfflineMode = typeof navigator !== "undefined" && navigator.onLine === false;
-		if (offline && offline.verses.length > 0 && (hasQpcHafs || isOfflineMode)) {
+		if (offline && offline.verses.length > 0) {
 			pageCache.set(page, offline);
-			for (const v of offline.verses) versePageCache.set(v.verse_key, v.page_number);
 			return offline;
 		}
 		const allVerses = [];
 		let currentPage = 1;
 		let hasNext = true;
-		try {
-			while (hasNext) {
-				const data = await fetchJson(`${QURAN_API_BASE$1}/verses/by_page/${page}?per_page=50&page=${currentPage}&language=fr&words=true&word_fields=text_qpc_hafs,text_uthmani,line_number,page_number,position&translations=136,31,85&fields=text_qpc_hafs,text_uthmani,verse_key,page_number,juz_number,hizb_number,rub_el_hizb_number,sajdah_number`);
-				for (const verse of data.verses) {
-					const cleanedTranslations = verse.translations?.map((tr) => ({
-						...tr,
-						text: stripHtmlTags(tr.text)
-					}));
-					allVerses.push({
-						...verse,
-						translations: cleanedTranslations
-					});
-					versePageCache.set(verse.verse_key, verse.page_number);
-				}
-				if (data.pagination?.next_page) currentPage = data.pagination.next_page;
-				else hasNext = false;
+		while (hasNext) {
+			const data = await fetchJson(`${QURAN_API_BASE}/verses/by_page/${page}?per_page=50&page=${currentPage}&language=fr&words=true&word_fields=text_qpc_hafs,text_uthmani,line_number,page_number,position&translations=136,31,85&fields=text_qpc_hafs,text_uthmani,verse_key,page_number,juz_number,hizb_number,rub_el_hizb_number,sajdah_number`);
+			for (const verse of data.verses) {
+				const cleanedTranslations = verse.translations?.map((tr) => ({
+					...tr,
+					text: stripHtmlTags(tr.text)
+				}));
+				allVerses.push({
+					...verse,
+					translations: cleanedTranslations
+				});
 			}
-		} catch (error) {
-			if (offline && offline.verses.length > 0) {
-				pageCache.set(page, offline);
-				for (const v of offline.verses) versePageCache.set(v.verse_key, v.page_number);
-				return offline;
-			}
-			throw error;
+			if (data.pagination?.next_page) currentPage = data.pagination.next_page;
+			else hasNext = false;
 		}
 		const surahIds = [];
 		const surahSet = /* @__PURE__ */ new Set();
@@ -26003,112 +27014,63 @@ function prefetchMushafPages(pages) {
 }
 async function getPageForJuz(juzNumber) {
 	const juz = Math.max(1, Math.min(30, juzNumber));
-	const cached = juzPageCache.get(juz);
-	if (cached) return cached;
-	const page = (await fetchJson(`${QURAN_API_BASE$1}/verses/by_juz/${juz}?per_page=1&fields=page_number`)).verses[0]?.page_number ?? 1;
-	juzPageCache.set(juz, page);
-	return page;
+	try {
+		const page = (await getNavIndex()).juzPages[String(juz)];
+		if (page) return page;
+	} catch {}
+	return (await fetchJson(`${QURAN_API_BASE}/verses/by_juz/${juz}?per_page=1&fields=page_number`)).verses[0]?.page_number ?? 1;
 }
 async function getPageForHizb(hizbNumber) {
 	const hizb = Math.max(1, Math.min(60, hizbNumber));
-	const cached = hizbPageCache.get(hizb);
-	if (cached) return cached;
-	const page = (await fetchJson(`${QURAN_API_BASE$1}/verses/by_hizb/${hizb}?per_page=1&fields=page_number`)).verses[0]?.page_number ?? 1;
-	hizbPageCache.set(hizb, page);
-	return page;
+	try {
+		const page = (await getNavIndex()).hizbPages[String(hizb)];
+		if (page) return page;
+	} catch {}
+	return (await fetchJson(`${QURAN_API_BASE}/verses/by_hizb/${hizb}?per_page=1&fields=page_number`)).verses[0]?.page_number ?? 1;
 }
 async function getPageForRub(rubNumber) {
 	const rub = Math.max(1, Math.min(240, rubNumber));
-	const cached = rubPageCache.get(rub);
-	if (cached) return cached;
-	const page = (await fetchJson(`${QURAN_API_BASE$1}/verses/by_rub/${rub}?per_page=1&fields=page_number`)).verses[0]?.page_number ?? 1;
-	rubPageCache.set(rub, page);
-	return page;
+	try {
+		const page = (await getNavIndex()).rubPages[String(rub)];
+		if (page) return page;
+	} catch {}
+	return (await fetchJson(`${QURAN_API_BASE}/verses/by_rub/${rub}?per_page=1&fields=page_number`)).verses[0]?.page_number ?? 1;
 }
 async function getPageForVerse(verseKey) {
-	const cached = versePageCache.get(verseKey);
-	if (cached) return cached;
-	const page = (await fetchJson(`${QURAN_API_BASE$1}/verses/by_key/${encodeURIComponent(verseKey)}?fields=page_number`)).verse?.page_number ?? 1;
-	versePageCache.set(verseKey, page);
-	return page;
+	try {
+		const page = (await getNavIndex()).versePages[verseKey];
+		if (page) return page;
+	} catch {}
+	return (await fetchJson(`${QURAN_API_BASE}/verses/by_key/${encodeURIComponent(verseKey)}?fields=page_number`)).verse?.page_number ?? 1;
 }
 async function searchQuranVerses(query, signal) {
 	const trimmed = query.trim();
 	if (trimmed.length < 2) return [];
-	const url = `${QURAN_API_BASE$1}/search?q=${encodeURIComponent(trimmed)}&size=8&language=fr`;
-	const response = await fetch(url, { signal });
-	if (!response.ok) return [];
-	return ((await response.json()).search?.results ?? []).map((item) => ({
-		verseKey: item.verse_key,
-		textUthmani: item.text ?? "",
-		translationText: item.translations?.[0]?.text ? stripHtmlTags(item.translations[0].text) : void 0
-	}));
-}
-async function downloadAllMushafPagesOffline(onProgress, signal) {
-	await Promise.allSettled([getChapters(), getJuzs()]);
-	const existingSet = await getOfflineStoredPageNumbers();
-	const missingPages = [];
-	for (let p = 1; p <= 604; p++) if (!existingSet.has(p)) missingPages.push(p);
-	let completedPages = existingSet.size;
-	let failedPages = 0;
-	onProgress?.({
-		completedPages,
-		totalPages: 604,
-		failedPages
-	});
-	const BATCH_SIZE = 6;
-	for (let i = 0; i < missingPages.length; i += BATCH_SIZE) {
-		if (signal?.aborted) break;
-		const batch = missingPages.slice(i, i + BATCH_SIZE);
-		const results = await Promise.allSettled(batch.map((p) => getMushafPage(p)));
-		for (const res of results) if (res.status === "fulfilled") completedPages += 1;
-		else failedPages += 1;
-		onProgress?.({
-			completedPages: Math.min(604, completedPages),
-			totalPages: 604,
-			failedPages
-		});
+	try {
+		const rows = await getLocalSearchIndex();
+		if (signal?.aborted) return [];
+		const normQuery = normalizeTextForSearch(trimmed);
+		const matches = [];
+		for (const [verseKey, _page, textUthmani, trFr] of rows) if (normalizeTextForSearch(textUthmani).includes(normQuery) || normalizeTextForSearch(trFr).includes(normQuery) || verseKey === trimmed) {
+			matches.push({
+				verseKey,
+				textUthmani,
+				translationText: trFr || void 0
+			});
+			if (matches.length >= 10) break;
+		}
+		return matches;
+	} catch {
+		if (typeof navigator !== "undefined" && navigator.onLine === false) return [];
+		const url = `${QURAN_API_BASE}/search?q=${encodeURIComponent(trimmed)}&size=8&language=fr`;
+		const response = await fetch(url, { signal });
+		if (!response.ok) return [];
+		return ((await response.json()).search?.results ?? []).map((item) => ({
+			verseKey: item.verse_key,
+			textUthmani: item.text ?? "",
+			translationText: item.translations?.[0]?.text ? stripHtmlTags(item.translations[0].text) : void 0
+		}));
 	}
-	return {
-		completedPages: Math.min(604, completedPages),
-		totalPages: 604,
-		failedPages
-	};
-}
-async function downloadSurahOffline(surah, onProgress, signal) {
-	const [rawStart, rawEnd] = surah.pages;
-	const startPage = clampPage(Math.min(rawStart, rawEnd));
-	const endPage = clampPage(Math.max(rawStart, rawEnd));
-	const total = Math.max(1, endPage - startPage + 1);
-	const existingSet = await getOfflineStoredPageNumbers();
-	const missingPages = [];
-	let completed = 0;
-	for (let p = startPage; p <= endPage; p++) if (existingSet.has(p)) completed += 1;
-	else missingPages.push(p);
-	let failed = 0;
-	onProgress?.({
-		completed,
-		total,
-		failed
-	});
-	const BATCH_SIZE = 4;
-	for (let i = 0; i < missingPages.length; i += BATCH_SIZE) {
-		if (signal?.aborted) break;
-		const batch = missingPages.slice(i, i + BATCH_SIZE);
-		const results = await Promise.allSettled(batch.map((p) => getMushafPage(p)));
-		for (const res of results) if (res.status === "fulfilled") completed += 1;
-		else failed += 1;
-		onProgress?.({
-			completed: Math.min(total, completed),
-			total,
-			failed
-		});
-	}
-	return {
-		completed: Math.min(total, completed),
-		total,
-		failed
-	};
 }
 // src/components/navigation/UniversalSearch.tsx
 function normalizeSearch(value) {
@@ -27213,7 +28175,7 @@ function PWAInstallGuideModal({ isOpen, onClose, onOpenOfflineSettings }) {
 						className: "p-3 rounded-lg bg-[var(--mushaf-paper-edge)] flex items-center justify-between gap-3",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-[11px] text-[var(--mushaf-ink-muted)] leading-snug",
-							children: "Pour lire les 604 pages sans Internet, pensez à précharger le Mushaf dans les paramètres hors-ligne."
+							children: "Les 604 pages et 4 sourates de Mishary sont incluses hors-ligne dès l’installation. Vous pouvez télécharger d’autres voix dans l’onglet Voix & Audio."
 						}), onOpenOfflineSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							onClick: () => {
@@ -27221,7 +28183,7 @@ function PWAInstallGuideModal({ isOpen, onClose, onOpenOfflineSettings }) {
 								onOpenOfflineSettings();
 							},
 							className: "px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-emerald-bg)] text-[11px] font-medium text-[var(--mushaf-ink)] shrink-0 cursor-pointer",
-							children: "Mode hors-ligne"
+							children: "Voix & Audio"
 						})]
 					})
 				]
@@ -27263,15 +28225,12 @@ function ThemeSelector({ theme, onChangeTheme }) {
 	});
 }
 // src/components/settings/ReadingSettings.tsx
-function ReadingSettings({ isOpen, onClose, settings, isFullscreen, onToggleFullscreen, onUpdateSettings, offlinePagesCount, isDownloadingOffline, offlineMessage, onStartOfflineDownload, onCancelOfflineDownload, onOpenInstallGuide }) {
+function ReadingSettings({ isOpen, onClose, settings, isFullscreen, onToggleFullscreen, onUpdateSettings, activeReciterName, activeReciterOfflineCount, onOpenVoiceManager, onOpenInstallGuide }) {
 	if (!isOpen) return null;
 	const toggleTranslation = (id) => {
 		const next = settings.translationIds.includes(id) ? settings.translationIds.filter((item) => item !== id) : [...settings.translationIds, id];
 		onUpdateSettings({ translationIds: next.length > 0 ? next : [id] });
 	};
-	const displayedCount = offlinePagesCount;
-	const progressPercent = Math.min(100, Math.round(displayedCount / 604 * 100));
-	const isAllCached = displayedCount >= 604;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "fixed inset-0 z-50 flex justify-end",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -27341,7 +28300,7 @@ function ReadingSettings({ isOpen, onClose, settings, isFullscreen, onToggleFull
 					})] }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: "block text-xs font-medium text-[var(--mushaf-ink-muted)] mb-2",
-						children: "Traductions disponibles"
+						children: "Traductions disponibles (hors-ligne)"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "space-y-2",
 						children: AVAILABLE_TRANSLATIONS.map((tr) => {
@@ -27411,7 +28370,10 @@ function ReadingSettings({ isOpen, onClose, settings, isFullscreen, onToggleFull
 						className: "pt-2 border-t border-[var(--mushaf-border)]",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
-							onClick: onToggleFullscreen,
+							onClick: () => {
+								onToggleFullscreen();
+								onClose();
+							},
 							className: "w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[var(--mushaf-border)] hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] cursor-pointer",
 							children: isFullscreen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minimize2, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Quitter le plein écran" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mode lecture plein écran" })] })
 						})
@@ -27420,54 +28382,26 @@ function ReadingSettings({ isOpen, onClose, settings, isFullscreen, onToggleFull
 						className: "pt-4 border-t border-[var(--mushaf-border)] space-y-3",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--mushaf-ink)]",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WifiOff, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)]" }), "Application & Mode hors-ligne"]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "text-[11px] font-medium tabular-nums text-[var(--mushaf-ink-muted)]",
-									children: [
-										displayedCount,
-										" / ",
-										604,
-										" pages"
-									]
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "w-full h-1.5 rounded-full bg-[var(--mushaf-paper-edge)] overflow-hidden",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "h-full bg-[var(--mushaf-emerald)] transition-all duration-300",
-									style: { width: `${progressPercent}%` }
-								})
-							}),
-							isAllCached ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)] text-xs font-medium",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Les 604 pages sont disponibles hors-ligne" })]
-							}) : isDownloadingOffline ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center gap-2",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex-1 text-[11px] text-[var(--mushaf-ink-muted)] tabular-nums",
-									children: [
-										"Téléchargement en cours… ",
-										progressPercent,
-										"%"
-									]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: onCancelOfflineDownload,
-									className: "inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-[var(--mushaf-border)] hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, { className: "w-3 h-3 fill-current" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Arrêter" })]
-								})]
-							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: onStartOfflineDownload,
-								className: "w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium transition-colors cursor-pointer",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: displayedCount > 0 ? `Compléter le mode hors-ligne (${displayedCount}/604)` : "Télécharger les 604 pages (hors-ligne)" })]
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "604 pages & traductions incluses hors-ligne" })]
 							}),
-							offlineMessage && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-[11px] text-[var(--mushaf-ink-muted)] leading-snug",
-								children: offlineMessage
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									onClose();
+									onOpenVoiceManager();
+								},
+								className: "w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium transition-colors cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "inline-flex items-center gap-2 truncate",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "truncate",
+										children: "Voix & Audio hors-ligne"
+									})]
+								}), activeReciterName && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-[11px] opacity-85 tabular-nums shrink-0",
+									children: [activeReciterOfflineCount, "/114"]
+								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
@@ -27484,157 +28418,6 @@ function ReadingSettings({ isOpen, onClose, settings, isFullscreen, onToggleFull
 			})]
 		})]
 	});
-}
-// src/services/audioService.ts
-var QURAN_API_BASE = "https://api.quran.com/api/v4";
-var ISLAMIC_NETWORK_AUDIO_CDN = "https://cdn.islamic.network/quran/audio/128";
-var recitersCache = null;
-var chapterAudioCache = /* @__PURE__ */ new Map();
-var chapterVerseMetaCache = /* @__PURE__ */ new Map();
-var RECITER_FRENCH_NAMES = {
-	"Mishari Rashid al-`Afasy": "Mishary Rashid Al-Afasy",
-	"Abdur-Rahman as-Sudais": "Abdul Rahman Al-Sudais",
-	"AbdulBaset AbdulSamad": "Abdul Basit Abdus Samad",
-	"Mohamed Siddiq al-Minshawi": "Muhammad Siddiq Al-Minshawi",
-	"Mahmoud Khalil Al-Husary": "Mahmoud Khalil Al-Husary",
-	"Hani ar-Rifai": "Hani Ar-Rifai",
-	"Abu Bakr al-Shatri": "Abu Bakr Al-Shatri",
-	"Sa`ud ash-Shuraym": "Saoud Al-Shuraim",
-	"Mohamed al-Tablawi": "Muhammad Al-Tablawi"
-};
-var WORD_SEGMENT_CAPABLE_QDC_IDS = /* @__PURE__ */ new Set([
-	1,
-	2,
-	3,
-	4,
-	5,
-	6,
-	7,
-	8,
-	9,
-	10,
-	12
-]);
-async function getAvailableReciters() {
-	if (recitersCache) return recitersCache;
-	const response = await fetch(`${QURAN_API_BASE}/resources/recitations`);
-	if (!response.ok) throw new Error("Impossible de charger la liste des récitateurs.");
-	const qdcReciters = (await response.json()).recitations.map((rec) => {
-		const displayName = RECITER_FRENCH_NAMES[rec.reciter_name] ?? rec.reciter_name;
-		const hasWordSync = WORD_SEGMENT_CAPABLE_QDC_IDS.has(rec.id);
-		return {
-			id: `qdc:${rec.id}`,
-			numericId: rec.id,
-			provider: "qurancom",
-			name: displayName,
-			style: rec.style,
-			syncPrecision: hasWordSync ? "word" : "verse",
-			available: true
-		};
-	});
-	const preferredOrder = [
-		7,
-		2,
-		1,
-		3,
-		9,
-		8,
-		6,
-		12,
-		5,
-		4,
-		10,
-		11
-	];
-	qdcReciters.sort((a, b) => {
-		const idxA = preferredOrder.indexOf(a.numericId ?? 999);
-		const idxB = preferredOrder.indexOf(b.numericId ?? 999);
-		return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
-	});
-	const extraReciters = [{
-		id: "in:ar.mahermuaiqly",
-		editionIdentifier: "ar.mahermuaiqly",
-		provider: "islamicnetwork",
-		name: "Maher Al-Muaiqly",
-		style: "Murattal",
-		syncPrecision: "verse",
-		available: true
-	}];
-	recitersCache = [
-		...qdcReciters.slice(0, 4),
-		...extraReciters,
-		...qdcReciters.slice(4)
-	];
-	return recitersCache;
-}
-async function getChapterVerseMeta(chapterId) {
-	const cached = chapterVerseMetaCache.get(chapterId);
-	if (cached) return cached;
-	const all = [];
-	let page = 1;
-	let hasNext = true;
-	while (hasNext) {
-		const res = await fetch(`${QURAN_API_BASE}/verses/by_chapter/${chapterId}?per_page=300&page=${page}&fields=verse_key,verse_number,page_number`);
-		if (!res.ok) throw new Error(`Erreur chargement métadonnées sourate ${chapterId}`);
-		const json = await res.json();
-		all.push(...json.verses);
-		if (json.pagination?.next_page) page = json.pagination.next_page;
-		else hasNext = false;
-	}
-	chapterVerseMetaCache.set(chapterId, all);
-	return all;
-}
-async function getChapterAudio(reciter, chapterId) {
-	const cacheKey = `${reciter.id}:${chapterId}`;
-	const cached = chapterAudioCache.get(cacheKey);
-	if (cached) return cached;
-	if (reciter.provider === "qurancom" && reciter.numericId) {
-		const res = await fetch(`${QURAN_API_BASE}/chapter_recitations/${reciter.numericId}/${chapterId}?segments=true`);
-		if (!res.ok) throw new Error(`Audio indisponible pour ${reciter.name} (Sourate ${chapterId}).`);
-		const af = (await res.json()).audio_file;
-		if (!af?.audio_url) throw new Error(`Fichier audio introuvable pour ${reciter.name}.`);
-		let hasWordSegments = false;
-		const timestamps = (af.timestamps ?? []).map((t) => {
-			const cleanSegments = [];
-			if (Array.isArray(t.segments)) {
-				for (const seg of t.segments) if (Array.isArray(seg) && seg.length >= 3 && typeof seg[0] === "number" && typeof seg[1] === "number" && typeof seg[2] === "number") cleanSegments.push([
-					seg[0],
-					seg[1],
-					seg[2]
-				]);
-			}
-			if (cleanSegments.length > 0) hasWordSegments = true;
-			return {
-				verse_key: t.verse_key,
-				timestamp_from: t.timestamp_from,
-				timestamp_to: t.timestamp_to,
-				duration: t.duration,
-				segments: cleanSegments
-			};
-		});
-		const result = {
-			reciterId: reciter.id,
-			chapterId,
-			audioUrl: af.audio_url,
-			timestamps,
-			hasWordSegments
-		};
-		chapterAudioCache.set(cacheKey, result);
-		return result;
-	}
-	const meta = await getChapterVerseMeta(chapterId);
-	const result = {
-		reciterId: reciter.id,
-		chapterId,
-		audioUrl: `${ISLAMIC_NETWORK_AUDIO_CDN}/${reciter.editionIdentifier}/${meta[0]?.id ?? 1}.mp3`,
-		timestamps: [],
-		hasWordSegments: false
-	};
-	chapterAudioCache.set(cacheKey, result);
-	return result;
-}
-function getPerVerseAudioUrl(editionIdentifier, globalVerseId) {
-	return `${ISLAMIC_NETWORK_AUDIO_CDN}/${editionIdentifier}/${globalVerseId}.mp3`;
 }
 // src/services/synchronizationService.ts
 function getSyncAtTime(audioData, currentTimeSeconds) {
@@ -27854,9 +28637,17 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 	onHifzSessionCompletedRef.current = onHifzSessionCompleted;
 	const lastNotifiedVerseRef = (0, import_react.useRef)(null);
 	const loadRequestIdRef = (0, import_react.useRef)(0);
+	const lastObjectUrlRef = (0, import_react.useRef)(null);
+	const loadedChapterKeyRef = (0, import_react.useRef)(null);
 	const isHandlingVerseEndRef = (0, import_react.useRef)(false);
 	const pauseTimerRef = (0, import_react.useRef)(null);
 	const pendingNextStepRef = (0, import_react.useRef)(null);
+	const revokeLastObjectUrl = (0, import_react.useCallback)(() => {
+		if (lastObjectUrlRef.current) {
+			URL.revokeObjectURL(lastObjectUrlRef.current);
+			lastObjectUrlRef.current = null;
+		}
+	}, []);
 	const clearPauseTimer = (0, import_react.useCallback)(() => {
 		if (pauseTimerRef.current !== null) {
 			window.clearInterval(pauseTimerRef.current);
@@ -27885,9 +28676,10 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 			audio.pause();
 			audio.removeAttribute("src");
 			audio.load();
+			revokeLastObjectUrl();
 			audioRef.current = null;
 		};
-	}, [clearPauseTimer]);
+	}, [clearPauseTimer, revokeLastObjectUrl]);
 	(0, import_react.useEffect)(() => {
 		let active = true;
 		getAvailableReciters().then((list) => {
@@ -27940,9 +28732,12 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 			setChapterAudio(audioData);
 			const clampedVerse = Math.max(1, Math.min(metaList.length || 1, targetVerseNumber));
 			const targetVerseKey = `${surahId}:${clampedVerse}`;
-			if (reciter.provider === "qurancom") {
-				const ts = findVerseTimestampByKey(audioData, targetVerseKey);
+			const playbackMode = reciter.playbackMode ?? (reciter.provider === "qurancom" ? "chapter_segments" : "per_verse");
+			if (playbackMode === "chapter_segments" || playbackMode === "full_surah") {
+				const ts = playbackMode === "chapter_segments" ? findVerseTimestampByKey(audioData, targetVerseKey) : null;
 				const startSec = ts ? ts.timestamp_from / 1e3 : 0;
+				const logicalKey = `${reciter.id}:${surahId}`;
+				if (playbackMode === "full_surah") setPerVerseActiveKey(null);
 				const applySeekAndPlay = () => {
 					if (reqId !== loadRequestIdRef.current) return;
 					audio.currentTime = startSec;
@@ -27955,8 +28750,16 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 					});
 					else setIsBuffering(false);
 				};
-				if (audio.src !== audioData.audioUrl) {
-					audio.src = audioData.audioUrl;
+				if (loadedChapterKeyRef.current !== logicalKey || !audio.src) {
+					const resolved = await resolveOfflineOrRemoteAudioUrl(reciter.id, surahId, audioData.audioUrl);
+					if (reqId !== loadRequestIdRef.current) {
+						if (resolved.isObjectUrl) URL.revokeObjectURL(resolved.url);
+						return;
+					}
+					revokeLastObjectUrl();
+					if (resolved.isObjectUrl) lastObjectUrlRef.current = resolved.url;
+					loadedChapterKeyRef.current = logicalKey;
+					audio.src = resolved.url;
 					audio.load();
 					const onLoaded = () => {
 						audio.removeEventListener("loadedmetadata", onLoaded);
@@ -27975,7 +28778,16 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 				const verseMeta = metaList.find((m) => m.verse_number === clampedVerse) ?? metaList[0];
 				if (!verseMeta || !reciter.editionIdentifier) throw new Error("Verset audio introuvable.");
 				setPerVerseActiveKey(verseMeta.verse_key);
-				audio.src = getPerVerseAudioUrl(reciter.editionIdentifier, verseMeta.id);
+				const remoteUrl = getPerVerseAudioUrl(reciter.editionIdentifier, verseMeta.id);
+				const resolved = await resolveOfflineOrRemoteVerseAudioUrl(reciter.editionIdentifier, verseMeta.id, remoteUrl);
+				if (reqId !== loadRequestIdRef.current) {
+					if (resolved.isObjectUrl) URL.revokeObjectURL(resolved.url);
+					return;
+				}
+				revokeLastObjectUrl();
+				if (resolved.isObjectUrl) lastObjectUrlRef.current = resolved.url;
+				loadedChapterKeyRef.current = null;
+				audio.src = resolved.url;
 				audio.load();
 				audio.playbackRate = playbackRateRef.current;
 				isHandlingVerseEndRef.current = false;
@@ -27999,7 +28811,7 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 			setIsPlaying(false);
 			setIsBuffering(false);
 		}
-	}, [clearPauseTimer]);
+	}, [clearPauseTimer, revokeLastObjectUrl]);
 	const executeVerseTransition = (0, import_react.useCallback)((surahId, verseNumber, repetition) => {
 		const reciter = activeReciterRef.current;
 		const audio = audioRef.current;
@@ -28015,7 +28827,7 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 			pauseRemainingSec: 0
 		}));
 		persistHifzProgress(hifzConfigRef.current, verseNumber, repetition);
-		if (reciter.provider === "qurancom" && activeSurahIdRef.current === surahId && chapterAudioRef.current && audio.src === chapterAudioRef.current.audioUrl && audio.readyState >= 1) {
+		if (reciter.provider === "qurancom" && activeSurahIdRef.current === surahId && chapterAudioRef.current && loadedChapterKeyRef.current === `${reciter.id}:${surahId}` && audio.readyState >= 1) {
 			const ts = findVerseTimestampByKey(chapterAudioRef.current, `${surahId}:${verseNumber}`);
 			if (ts) {
 				isHandlingVerseEndRef.current = true;
@@ -28221,7 +29033,7 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 				handleRealVerseFinished(verseNumber);
 				return;
 			}
-			if (reciter?.provider === "islamicnetwork") {
+			if (reciter?.provider === "islamicnetwork" && reciter.playbackMode !== "full_surah") {
 				const { verseNumber } = parseVerseKey(syncVerseKeyRef.current ?? `${surahId}:1`);
 				if (verseNumber < chapterMetaRef.current.length) {
 					loadAndPlay(reciter, surahId, verseNumber + 1, true);
@@ -28658,6 +29470,9 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 			}
 			if (!targetKey && direction === "next" && surahId < 114) loadAndPlay(reciter, surahId + 1, 1, true);
 			else if (!targetKey && direction === "prev" && surahId > 1) loadAndPlay(reciter, surahId - 1, 1, true);
+		} else if (reciter.playbackMode === "full_surah") {
+			if (direction === "next" && surahId < 114) loadAndPlay(reciter, surahId + 1, 1, true);
+			else if (direction === "prev" && surahId > 1) loadAndPlay(reciter, surahId - 1, 1, true);
 		} else {
 			const { verseNumber } = parseVerseKey(syncVerseKeyRef.current ?? `${surahId}:1`);
 			const total = chapterMetaRef.current.length || 1;
@@ -28719,6 +29534,41 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 		setPlaybackRateState(rate);
 		if (audioRef.current) audioRef.current.playbackRate = rate;
 	}, []);
+	const addCustomReciter = (0, import_react.useCallback)((reciter, autoSelect = true) => {
+		const normalized = {
+			...reciter,
+			isCustom: true,
+			available: true
+		};
+		saveCustomReciter(normalized);
+		setReciters((prev) => {
+			if (prev.some((r) => r.id === normalized.id)) return prev;
+			return [...prev, normalized];
+		});
+		if (autoSelect) {
+			setActiveReciter(normalized);
+			setHifzConfig((prev) => ({
+				...prev,
+				reciterId: normalized.id
+			}));
+			if (isPlaying || Boolean(audioRef.current?.src)) loadAndPlay(normalized, activeSurahIdRef.current, 1, isPlaying);
+		}
+	}, [isPlaying, loadAndPlay]);
+	const removeCustomReciter$1 = (0, import_react.useCallback)((reciterId) => {
+		removeCustomReciter(reciterId);
+		setReciters((prev) => {
+			const next = prev.filter((r) => r.id !== reciterId);
+			if (activeReciterRef.current?.id === reciterId) {
+				const fallback = next.find((r) => r.id === "qdc:7") ?? next[0] ?? null;
+				setActiveReciter(fallback);
+				if (fallback) setHifzConfig((cfg) => ({
+					...cfg,
+					reciterId: fallback.id
+				}));
+			}
+			return next;
+		});
+	}, []);
 	return {
 		reciters,
 		recitersLoading,
@@ -28749,6 +29599,8 @@ function useAudioPlayer({ onVersePageRequest, onVerseRepetitionCompleted, onHifz
 		nextVerse: () => jumpVerse("next"),
 		prevVerse: () => jumpVerse("prev"),
 		selectReciter,
+		addCustomReciter,
+		removeCustomReciter: removeCustomReciter$1,
 		seekToTime,
 		setVolume,
 		toggleMute,
@@ -29205,112 +30057,97 @@ function useHifzProgress(surahs) {
 		cacheSurahForOffline
 	};
 }
-// src/hooks/useOfflineMushaf.ts
-function useOfflineMushaf() {
-	const [cachedPageSet, setCachedPageSet] = (0, import_react.useState)(() => /* @__PURE__ */ new Set());
-	const [isDownloadingAll, setIsDownloadingAll] = (0, import_react.useState)(false);
-	const [bulkProgress, setBulkProgress] = (0, import_react.useState)(null);
-	const [downloadingSurahs, setDownloadingSurahs] = (0, import_react.useState)({});
-	const [offlineStatusMessage, setOfflineStatusMessage] = (0, import_react.useState)(null);
-	const bulkAbortRef = (0, import_react.useRef)(null);
-	const refreshCachedPages = (0, import_react.useCallback)(async () => {
-		const set = await getOfflineStoredPageNumbers();
-		setCachedPageSet(set);
-		return set;
+// src/hooks/useOfflineAudio.ts
+function useOfflineAudio() {
+	const [downloadedMap, setDownloadedMap] = (0, import_react.useState)(() => getDownloadedAudioMap());
+	const [downloadingState, setDownloadingState] = (0, import_react.useState)(null);
+	const [downloadingSingleKey, setDownloadingSingleKey] = (0, import_react.useState)(null);
+	const [statusMessage, setStatusMessage] = (0, import_react.useState)(null);
+	const abortControllerRef = (0, import_react.useRef)(null);
+	const refreshDownloadedMap = (0, import_react.useCallback)(() => {
+		setDownloadedMap(getDownloadedAudioMap());
 	}, []);
 	(0, import_react.useEffect)(() => {
-		refreshCachedPages();
-		return () => {
-			bulkAbortRef.current?.abort();
-		};
-	}, [refreshCachedPages]);
-	const isSurahOffline = (0, import_react.useCallback)((surah) => {
-		const [rawStart, rawEnd] = surah.pages;
-		const start = Math.min(rawStart, rawEnd);
-		const end = Math.max(rawStart, rawEnd);
-		if (cachedPageSet.size === 0) return false;
-		for (let p = start; p <= end; p++) if (!cachedPageSet.has(p)) return false;
-		return true;
-	}, [cachedPageSet]);
-	const downloadAllSurahs = (0, import_react.useCallback)(async () => {
-		if (isDownloadingAll) return;
-		if (typeof navigator !== "undefined" && navigator.onLine === false) {
-			setOfflineStatusMessage("Connexion Internet requise pour télécharger les sourates.");
-			return;
+		refreshDownloadedMap();
+	}, [refreshDownloadedMap]);
+	const cancelDownload = (0, import_react.useCallback)(() => {
+		if (abortControllerRef.current) {
+			abortControllerRef.current.abort();
+			abortControllerRef.current = null;
 		}
-		const controller = new AbortController();
-		bulkAbortRef.current = controller;
-		setIsDownloadingAll(true);
-		setOfflineStatusMessage(null);
-		try {
-			const result = await downloadAllMushafPagesOffline((progress) => {
-				setBulkProgress(progress);
-			}, controller.signal);
-			await refreshCachedPages();
-			if (controller.signal.aborted) setOfflineStatusMessage(`Téléchargement mis en pause (${result.completedPages}/${result.totalPages} pages enregistrées).`);
-			else if (result.failedPages > 0) setOfflineStatusMessage(`${result.completedPages}/${result.totalPages} pages enregistrées (${result.failedPages} page(s) en échec).`);
-			else setOfflineStatusMessage(null);
-		} catch {
-			setOfflineStatusMessage("Impossible de terminer le téléchargement hors-ligne.");
-		} finally {
-			setIsDownloadingAll(false);
-			bulkAbortRef.current = null;
-		}
-	}, [isDownloadingAll, refreshCachedPages]);
-	const cancelBulkDownload = (0, import_react.useCallback)(() => {
-		bulkAbortRef.current?.abort();
-	}, []);
-	const downloadSingleSurah = (0, import_react.useCallback)(async (surah) => {
-		if (downloadingSurahs[surah.id]) return;
-		if (typeof navigator !== "undefined" && navigator.onLine === false) {
-			setOfflineStatusMessage(`Connexion Internet requise pour télécharger ${surah.name_simple}.`);
-			return;
-		}
-		const total = Math.max(1, Math.abs(surah.pages[1] - surah.pages[0]) + 1);
-		setDownloadingSurahs((prev) => ({
-			...prev,
-			[surah.id]: {
-				done: 0,
-				total
-			}
-		}));
-		setOfflineStatusMessage(null);
-		try {
-			const result = await downloadSurahOffline(surah, (prog) => {
-				setDownloadingSurahs((prev) => ({
-					...prev,
-					[surah.id]: {
-						done: prog.completed,
-						total: prog.total
-					}
-				}));
-			});
-			await refreshCachedPages();
-			if (result.failed > 0) setOfflineStatusMessage(`${surah.name_simple} : ${result.failed} page(s) n’ont pas pu être téléchargées.`);
-		} catch {
-			setOfflineStatusMessage(`Erreur lors du téléchargement de ${surah.name_simple}.`);
-		} finally {
-			setDownloadingSurahs((prev) => {
-				const next = { ...prev };
-				delete next[surah.id];
-				return next;
-			});
-		}
-	}, [downloadingSurahs, refreshCachedPages]);
-	const cachedPagesCount = isDownloadingAll ? Math.max(cachedPageSet.size, bulkProgress?.completedPages ?? 0) : cachedPageSet.size;
+		setDownloadingState(null);
+		setDownloadingSingleKey(null);
+		setStatusMessage("Téléchargement audio mis en pause. Vous pourrez reprendre plus tard.");
+		refreshDownloadedMap();
+	}, [refreshDownloadedMap]);
 	return {
-		cachedPageSet,
-		cachedPagesCount,
-		isAllOffline: cachedPagesCount >= 604,
-		isDownloadingAll,
-		bulkProgress,
-		downloadingSurahs,
-		offlineStatusMessage,
-		refreshCachedPages,
-		downloadAllSurahs,
-		cancelBulkDownload,
-		downloadSingleSurah,
-		isSurahOffline
+		downloadedMap,
+		downloadingState,
+		downloadingSingleKey,
+		statusMessage,
+		refreshDownloadedMap,
+		downloadSurah: (0, import_react.useCallback)(async (reciter, surahId) => {
+			if (downloadingState || downloadingSingleKey) return;
+			const controller = new AbortController();
+			abortControllerRef.current = controller;
+			setDownloadingSingleKey(`${reciter.id}:${surahId}`);
+			setStatusMessage(null);
+			try {
+				await downloadReciterSurahOffline(reciter, surahId, getChapterVerseMeta, getChapterAudio, void 0, controller.signal);
+				refreshDownloadedMap();
+				setStatusMessage(`Sourate ${surahId} (${reciter.name}) prête hors-ligne.`);
+			} catch (err) {
+				if (err?.name !== "AbortError") setStatusMessage(`Impossible de télécharger la sourate ${surahId} (${reciter.name}). Vérifiez votre connexion.`);
+			} finally {
+				if (abortControllerRef.current === controller) abortControllerRef.current = null;
+				setDownloadingSingleKey(null);
+			}
+		}, [
+			downloadingSingleKey,
+			downloadingState,
+			refreshDownloadedMap
+		]),
+		downloadFullVoice: (0, import_react.useCallback)(async (reciter) => {
+			if (downloadingState || downloadingSingleKey) return;
+			const controller = new AbortController();
+			abortControllerRef.current = controller;
+			setStatusMessage(null);
+			const allSurahIds = Array.from({ length: 114 }, (_, idx) => idx + 1);
+			const existing = downloadedMap[reciter.id] ?? [];
+			setDownloadingState({
+				reciterId: reciter.id,
+				completedSurahs: existing.length,
+				totalSurahs: 114,
+				currentSurahId: 1
+			});
+			try {
+				const doneCount = await downloadFullReciterOffline(reciter, allSurahIds, getChapterVerseMeta, getChapterAudio, (progress) => {
+					setDownloadingState(progress);
+					refreshDownloadedMap();
+				}, controller.signal);
+				refreshDownloadedMap();
+				if (!controller.signal.aborted) {
+					if (doneCount >= 114) setStatusMessage(`Voix complète de ${reciter.name} (114/114 sourates) téléchargée hors-ligne.`);
+					else setStatusMessage(`${doneCount}/114 sourates téléchargées pour ${reciter.name}.`);
+				}
+			} catch (err) {
+				if (err?.name !== "AbortError") setStatusMessage(`Téléchargement interrompu pour ${reciter.name}. Vous pouvez reprendre à tout moment.`);
+			} finally {
+				if (abortControllerRef.current === controller) abortControllerRef.current = null;
+				setDownloadingState(null);
+			}
+		}, [
+			downloadedMap,
+			downloadingSingleKey,
+			downloadingState,
+			refreshDownloadedMap
+		]),
+		cancelDownload,
+		deleteVoiceOffline: (0, import_react.useCallback)(async (reciter) => {
+			await deleteReciterOfflineAudio(reciter.id, reciter.editionIdentifier);
+			refreshDownloadedMap();
+			setStatusMessage(reciter.id === "qdc:7" ? "Audios téléchargés supprimés (les 4 sourates incluses restent prêtes hors-ligne)." : `Audios hors-ligne de ${reciter.name} supprimés.`);
+		}, [refreshDownloadedMap])
 	};
 }
 // src/hooks/useQuran.ts
@@ -29611,6 +30448,7 @@ function App() {
 	const [navDrawerOpen, setNavDrawerOpen] = (0, import_react.useState)(false);
 	const [settingsOpen, setSettingsOpen] = (0, import_react.useState)(false);
 	const [hifzPanelOpen, setHifzPanelOpen] = (0, import_react.useState)(false);
+	const [voiceManagerOpen, setVoiceManagerOpen] = (0, import_react.useState)(false);
 	const [installGuideOpen, setInstallGuideOpen] = (0, import_react.useState)(false);
 	const [isFullscreen, setIsFullscreen] = (0, import_react.useState)(false);
 	const [exitHintVisible, setExitHintVisible] = (0, import_react.useState)(false);
@@ -29625,17 +30463,29 @@ function App() {
 	(0, import_react.useEffect)(() => {
 		setQuickPageInput(String(currentPage));
 	}, [currentPage]);
+	const applyNativeImmersive = (0, import_react.useCallback)((enabled) => {
+		window.AndroidBridge?.setImmersiveMode?.(enabled);
+	}, []);
 	(0, import_react.useEffect)(() => {
 		const onFullscreenChange = () => {
-			setIsFullscreen(Boolean(document.fullscreenElement));
+			if (!document.fullscreenElement) {
+				setIsFullscreen(false);
+				applyNativeImmersive(false);
+			} else setIsFullscreen(true);
 		};
 		document.addEventListener("fullscreenchange", onFullscreenChange);
 		return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
-	}, []);
+	}, [applyNativeImmersive]);
 	const handleToggleFullscreen = (0, import_react.useCallback)(() => {
-		if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-		else document.exitFullscreen?.().catch(() => {});
-	}, []);
+		setIsFullscreen((prev) => {
+			const next = !prev;
+			applyNativeImmersive(next);
+			if (next) {
+				if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+			} else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+			return next;
+		});
+	}, [applyNativeImmersive]);
 	const handleAudioVersePageRequest = (0, import_react.useCallback)((targetPage) => {
 		if (!isBookOpen) setIsBookOpen(true);
 		if (!isPageVisibleInSpread(targetPage, currentPage, isSpreadMode)) goToPage(targetPage);
@@ -29646,19 +30496,7 @@ function App() {
 		goToPage
 	]);
 	const hifzProgress = useHifzProgress(surahs);
-	const offlineMushaf = useOfflineMushaf();
-	(0, import_react.useEffect)(() => {
-		if (hifzPanelOpen || settingsOpen || !isBookOpen) {
-			hifzProgress.refreshOfflinePagesCount();
-			offlineMushaf.refreshCachedPages();
-		}
-	}, [
-		hifzPanelOpen,
-		settingsOpen,
-		isBookOpen,
-		hifzProgress.refreshOfflinePagesCount,
-		offlineMushaf.refreshCachedPages
-	]);
+	const offlineAudio = useOfflineAudio();
 	const audio = useAudioPlayer({
 		onVersePageRequest: handleAudioVersePageRequest,
 		onVerseRepetitionCompleted: hifzProgress.recordPracticeRepetition,
@@ -29682,8 +30520,7 @@ function App() {
 		pageHistoryRef.current = [];
 		setIsBookOpen(false);
 		setJustOpened(false);
-		offlineMushaf.refreshCachedPages();
-	}, [offlineMushaf.refreshCachedPages]);
+	}, []);
 	const prevIsBookOpenRef = (0, import_react.useRef)(isBookOpen);
 	(0, import_react.useEffect)(() => {
 		const wasOpen = prevIsBookOpenRef.current;
@@ -29713,6 +30550,10 @@ function App() {
 	(0, import_react.useEffect)(() => {
 		const win = window;
 		win.__handleAppBackButton = () => {
+			if (voiceManagerOpen) {
+				setVoiceManagerOpen(false);
+				return true;
+			}
 			if (installGuideOpen) {
 				setInstallGuideOpen(false);
 				return true;
@@ -29732,8 +30573,10 @@ function App() {
 			const backEvent = new CustomEvent("alquran:back", { cancelable: true });
 			window.dispatchEvent(backEvent);
 			if (backEvent.defaultPrevented) return true;
-			if (document.fullscreenElement) {
-				document.exitFullscreen?.().catch(() => {});
+			if (isFullscreen || document.fullscreenElement) {
+				setIsFullscreen(false);
+				applyNativeImmersive(false);
+				if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
 				return true;
 			}
 			if (isBookOpen) {
@@ -29761,12 +30604,15 @@ function App() {
 			if (exitHintTimerRef.current !== null) window.clearTimeout(exitHintTimerRef.current);
 		};
 	}, [
+		voiceManagerOpen,
 		installGuideOpen,
 		settingsOpen,
 		hifzPanelOpen,
 		navDrawerOpen,
+		isFullscreen,
 		isBookOpen,
 		currentPage,
+		applyNativeImmersive,
 		goToPage,
 		handleCloseToHome
 	]);
@@ -29814,10 +30660,11 @@ function App() {
 	const currentPageFirstVerseNum = currentFirstVerse?.verse_number ?? 1;
 	const currentSurah = surahsById[currentPageSurahId];
 	const isNight = settings.theme === "night";
+	const activeReciterOfflineCount = audio.activeReciter ? offlineAudio.downloadedMap[audio.activeReciter.id]?.length ?? 0 : 0;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "app-shell",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("header", {
+			!isFullscreen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("header", {
 				className: "app-header",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "max-w-[1440px] mx-auto px-3 sm:px-6 h-12 flex items-center justify-between gap-4",
@@ -29916,9 +30763,9 @@ function App() {
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
 									onClick: handleToggleFullscreen,
-									title: isFullscreen ? "Quitter le plein écran" : "Plein écran",
-									"aria-label": isFullscreen ? "Quitter le plein écran" : "Plein écran",
-									className: "hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer",
+									title: isFullscreen ? "Quitter le plein écran" : "Mode plein écran",
+									"aria-label": isFullscreen ? "Quitter le plein écran" : "Mode plein écran",
+									className: "inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer",
 									children: isFullscreen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minimize2, { className: "w-4 h-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "w-4 h-4" })
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -29943,6 +30790,17 @@ function App() {
 					]
 				})
 			}),
+			isFullscreen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				onClick: handleToggleFullscreen,
+				title: "Quitter le mode plein écran",
+				"aria-label": "Quitter le mode plein écran",
+				className: "fixed top-2.5 right-2.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/90 backdrop-blur-sm text-xs font-medium text-[var(--mushaf-ink)] shadow-md hover:bg-[var(--mushaf-paper)] cursor-pointer",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minimize2, { className: "w-3.5 h-3.5 text-[var(--mushaf-emerald)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "hidden sm:inline",
+					children: "Quitter plein écran"
+				})]
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", {
 				className: "mushaf-viewport",
 				children: !isBookOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MushafHome, {
@@ -29950,21 +30808,11 @@ function App() {
 					surahsLoading,
 					surahsById,
 					lastRead,
-					cachedPagesCount: offlineMushaf.cachedPagesCount,
-					isAllOffline: offlineMushaf.isAllOffline,
-					isDownloadingAll: offlineMushaf.isDownloadingAll,
-					downloadingSurahs: offlineMushaf.downloadingSurahs,
-					offlineStatusMessage: offlineMushaf.offlineStatusMessage,
-					isSurahOffline: offlineMushaf.isSurahOffline,
+					activeReciterName: audio.activeReciter?.name,
+					activeReciterOfflineCount,
 					onSelectSurah: handleOpenSurah,
 					onOpenMushaf: handleOpenBookAt,
-					onDownloadAll: () => {
-						offlineMushaf.downloadAllSurahs();
-					},
-					onCancelDownloadAll: offlineMushaf.cancelBulkDownload,
-					onDownloadSurah: (surah) => {
-						offlineMushaf.downloadSingleSurah(surah);
-					}
+					onOpenVoiceManager: () => setVoiceManagerOpen(true)
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MushafBook, {
 					currentPage,
 					isSpreadMode,
@@ -30071,6 +30919,7 @@ function App() {
 					onRepeatSpecificVerse: audio.repeatSpecificVerse,
 					onStartHifz: () => audio.startHifzSession(),
 					onOpenHifzPanel: () => setHifzPanelOpen(true),
+					onOpenVoiceManager: () => setVoiceManagerOpen(true),
 					onToggleContinuousPlay: () => audio.setContinuousPlay((prev) => !prev),
 					hifzVersesMap: hifzProgress.versesMap,
 					onSetVerseHifzStatus: hifzProgress.setVerseStatus
@@ -30094,7 +30943,6 @@ function App() {
 				globalSummary: hifzProgress.globalSummary,
 				surahSummaries: hifzProgress.surahSummaries,
 				reviewVerses: hifzProgress.reviewVerses,
-				offlinePagesCount: hifzProgress.offlinePagesCount,
 				getTargetProgress: hifzProgress.getTargetProgress,
 				onUpdateConfig: audio.updateHifzConfig,
 				onSelectReciter: audio.selectReciter,
@@ -30120,7 +30968,7 @@ function App() {
 				onRemoveGoalTarget: hifzProgress.removeGoalTarget,
 				onSelectTarget: hifzProgress.setActiveTarget,
 				onOpenVerseInMushaf: handleNavigateToVerse,
-				onCacheSurahOffline: hifzProgress.cacheSurahForOffline
+				onOpenVoiceManager: () => setVoiceManagerOpen(true)
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(NavigationDrawer, {
 				isOpen: navDrawerOpen,
@@ -30180,19 +31028,33 @@ function App() {
 				isFullscreen,
 				onToggleFullscreen: handleToggleFullscreen,
 				onUpdateSettings: updateSettings,
-				offlinePagesCount: offlineMushaf.cachedPagesCount,
-				isDownloadingOffline: offlineMushaf.isDownloadingAll,
-				offlineMessage: offlineMushaf.offlineStatusMessage,
-				onStartOfflineDownload: () => {
-					offlineMushaf.downloadAllSurahs();
-				},
-				onCancelOfflineDownload: offlineMushaf.cancelBulkDownload,
+				activeReciterName: audio.activeReciter?.name,
+				activeReciterOfflineCount,
+				onOpenVoiceManager: () => setVoiceManagerOpen(true),
 				onOpenInstallGuide: () => setInstallGuideOpen(true)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VoiceManagerModal, {
+				isOpen: voiceManagerOpen,
+				onClose: () => setVoiceManagerOpen(false),
+				surahs,
+				reciters: audio.reciters,
+				activeReciter: audio.activeReciter,
+				downloadedMap: offlineAudio.downloadedMap,
+				downloadingState: offlineAudio.downloadingState,
+				downloadingSingleKey: offlineAudio.downloadingSingleKey,
+				statusMessage: offlineAudio.statusMessage,
+				onSelectReciter: audio.selectReciter,
+				onAddCustomReciter: audio.addCustomReciter,
+				onRemoveCustomReciter: audio.removeCustomReciter,
+				onDownloadSurah: offlineAudio.downloadSurah,
+				onDownloadFullVoice: offlineAudio.downloadFullVoice,
+				onCancelDownload: offlineAudio.cancelDownload,
+				onDeleteVoiceOffline: offlineAudio.deleteVoiceOffline
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PWAInstallGuideModal, {
 				isOpen: installGuideOpen,
 				onClose: () => setInstallGuideOpen(false),
-				onOpenOfflineSettings: () => setSettingsOpen(true)
+				onOpenOfflineSettings: () => setVoiceManagerOpen(true)
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(OfflineIndicator, {}),
 			exitHintVisible && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {

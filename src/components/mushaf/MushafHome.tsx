@@ -2,33 +2,22 @@ import { useMemo, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
-  Download,
-  Loader2,
   RotateCcw,
   Search,
-  Square,
-  WifiOff,
+  Volume2,
 } from 'lucide-react';
 import type { LastReadPosition, Surah } from '../../types/quran';
-import { TOTAL_MUSHAF_PAGES } from '../../utils/quranPagination';
-import type { SurahDownloadState } from '../../hooks/useOfflineMushaf';
 
 interface MushafHomeProps {
   surahs: Surah[];
   surahsLoading: boolean;
   surahsById: Record<number, Surah>;
   lastRead: LastReadPosition | null;
-  cachedPagesCount: number;
-  isAllOffline: boolean;
-  isDownloadingAll: boolean;
-  downloadingSurahs: Record<number, SurahDownloadState>;
-  offlineStatusMessage: string | null;
-  isSurahOffline: (surah: Surah) => boolean;
+  activeReciterName?: string;
+  activeReciterOfflineCount: number;
   onSelectSurah: (surahId: number) => void;
   onOpenMushaf: (page: number) => void;
-  onDownloadAll: () => void;
-  onCancelDownloadAll: () => void;
-  onDownloadSurah: (surah: Surah) => void;
+  onOpenVoiceManager: () => void;
 }
 
 const COVER_THUMB_URL =
@@ -48,53 +37,32 @@ export function MushafHome({
   surahsLoading,
   surahsById,
   lastRead,
-  cachedPagesCount,
-  isAllOffline,
-  isDownloadingAll,
-  downloadingSurahs,
-  offlineStatusMessage,
-  isSurahOffline,
+  activeReciterName,
+  activeReciterOfflineCount,
   onSelectSurah,
   onOpenMushaf,
-  onDownloadAll,
-  onCancelDownloadAll,
-  onDownloadSurah,
+  onOpenVoiceManager,
 }: MushafHomeProps) {
   const [query, setQuery] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'offline'>('all');
-
-  const offlineSurahsCount = useMemo(() => {
-    let count = 0;
-    for (const s of surahs) {
-      if (isSurahOffline(s)) count += 1;
-    }
-    return count;
-  }, [surahs, isSurahOffline]);
 
   const filteredSurahs = useMemo(() => {
     const q = normalizeSearch(query);
-    return surahs.filter((s) => {
-      if (filterMode === 'offline' && !isSurahOffline(s)) return false;
-      if (!q) return true;
-      return (
+    if (!q) return surahs;
+    return surahs.filter(
+      (s) =>
         String(s.id) === q ||
         normalizeSearch(s.name_simple).includes(q) ||
         normalizeSearch(s.name_complex).includes(q) ||
         normalizeSearch(s.translated_name.name).includes(q) ||
-        normalizeSearch(s.name_arabic).includes(q)
-      );
-    });
-  }, [surahs, query, filterMode, isSurahOffline]);
+        normalizeSearch(s.name_arabic).includes(q),
+    );
+  }, [surahs, query]);
 
   const lastSurah = lastRead ? surahsById[lastRead.surahId] : undefined;
-  const progressPercent = Math.min(
-    100,
-    Math.round((cachedPagesCount / TOTAL_MUSHAF_PAGES) * 100),
-  );
 
   return (
     <div className="w-full h-full max-w-5xl mx-auto flex flex-col min-h-0 gap-3">
-      {/* Compact Hero Header with Resume + Bulk Offline Download */}
+      {/* Compact Hero Header with Resume + Voice Manager */}
       <section className="shrink-0 rounded-xl border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] shadow-sm p-3.5 sm:p-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
           {/* Left: Cover emblem + Title */}
@@ -126,26 +94,29 @@ export function MushafHome({
                 AL-QURAN — Les 114 Sourates
               </h1>
               <p className="text-xs text-[var(--mushaf-ink-muted)] mt-0.5 flex items-center gap-1.5 flex-wrap">
-                <span>604 pages du Mushaf de Médine ·</span>
-                <span className="inline-flex items-center gap-1 tabular-nums font-medium text-[var(--mushaf-ink)]">
-                  {isAllOffline && (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)] shrink-0" />
-                  )}
-                  {offlineSurahsCount}/114 sourates prêtes hors-ligne
-                </span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)] shrink-0" />
+                <span>604 pages & 114 sourates prêtes hors-ligne</span>
+                {activeReciterName && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums truncate">
+                      {activeReciterName} ({activeReciterOfflineCount}/114 audio)
+                    </span>
+                  </>
+                )}
               </p>
             </div>
           </div>
 
-          {/* Right: Primary Open/Resume + Download All Offline */}
+          {/* Right: Open/Resume + Voices & Offline Audio */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {lastRead && lastRead.pageNumber > 1 ? (
               <button
                 type="button"
                 onClick={() => onOpenMushaf(lastRead.pageNumber)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/60 hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium shadow-sm transition-colors cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-[var(--mushaf-emerald)]" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>
                   Reprendre · p.{lastRead.pageNumber}
                   {lastSurah ? ` (${lastSurah.name_simple})` : ''}
@@ -155,102 +126,36 @@ export function MushafHome({
               <button
                 type="button"
                 onClick={() => onOpenMushaf(1)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/60 hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium shadow-sm transition-colors cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5 text-[var(--mushaf-emerald)]" />
+                <BookOpen className="w-3.5 h-3.5" />
                 <span>Ouvrir le Mushaf</span>
               </button>
             )}
 
-            {isAllOffline ? null : isDownloadingAll ? (
-              <button
-                type="button"
-                onClick={onCancelDownloadAll}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer"
-              >
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--mushaf-emerald)]" />
-                <span className="tabular-nums">
-                  {cachedPagesCount}/{TOTAL_MUSHAF_PAGES} ({progressPercent}%)
-                </span>
-                <Square className="w-3 h-3 fill-current ml-1 text-[var(--mushaf-ink-muted)]" />
-                <span>Arrêter</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onDownloadAll}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0d4a34] hover:bg-[#0a3b29] text-[#faf6ec] text-xs font-medium shadow-sm transition-colors cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>
-                  {cachedPagesCount > 0
-                    ? `Télécharger tout hors-ligne (${progressPercent}%)`
-                    : 'Télécharger les sourates hors-ligne'}
-                </span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onOpenVoiceManager}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper-edge)]/60 hover:bg-[var(--mushaf-paper-edge)] text-xs font-medium text-[var(--mushaf-ink)] transition-colors cursor-pointer"
+            >
+              <Volume2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)]" />
+              <span>Voix & Audio hors-ligne</span>
+            </button>
           </div>
         </div>
-
-        {/* Optional Live Bulk Progress Bar or Feedback Message */}
-        {(isDownloadingAll || offlineStatusMessage) && (
-          <div className="mt-3 pt-2.5 border-t border-[var(--mushaf-border)] space-y-1.5">
-            {isDownloadingAll && (
-              <div className="w-full h-1.5 rounded-full bg-[var(--mushaf-paper-edge)] overflow-hidden">
-                <div
-                  className="h-full bg-[var(--mushaf-emerald)] transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            )}
-            {offlineStatusMessage && (
-              <p className="text-[11px] text-[var(--mushaf-ink-muted)]">
-                {offlineStatusMessage}
-              </p>
-            )}
-          </div>
-        )}
       </section>
 
-      {/* Search + Filter Bar */}
-      <div className="shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[var(--mushaf-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher une sourate (nom arabe, français ou n° 1–114)…"
-            aria-label="Rechercher une sourate"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-sm text-[var(--mushaf-ink)] placeholder:text-[var(--mushaf-ink-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)]"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] shrink-0">
-          <button
-            type="button"
-            onClick={() => setFilterMode('all')}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-              filterMode === 'all'
-                ? 'bg-[#0d4a34] text-[#faf6ec]'
-                : 'text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]'
-            }`}
-          >
-            Toutes ({surahs.length || 114})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterMode('offline')}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-              filterMode === 'offline'
-                ? 'bg-[#0d4a34] text-[#faf6ec]'
-                : 'text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)]'
-            }`}
-          >
-            <WifiOff className="w-3 h-3" />
-            <span>Hors-ligne ({offlineSurahsCount})</span>
-          </button>
-        </div>
+      {/* Search Bar */}
+      <div className="shrink-0 relative">
+        <Search className="w-4 h-4 text-[var(--mushaf-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Rechercher une sourate (nom arabe, français ou n° 1–114)…"
+          aria-label="Rechercher une sourate"
+          className="w-full pl-9 pr-3 py-2 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] text-sm text-[var(--mushaf-ink)] placeholder:text-[var(--mushaf-ink-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)]"
+        />
       </div>
 
       {/* Scrollable 114 Surahs Grid */}
@@ -267,9 +172,7 @@ export function MushafHome({
         ) : filteredSurahs.length === 0 ? (
           <div className="rounded-xl border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] p-8 text-center">
             <p className="text-sm text-[var(--mushaf-ink-muted)]">
-              {filterMode === 'offline' && offlineSurahsCount === 0
-                ? 'Aucune sourate n’est encore téléchargée hors-ligne. Cliquez sur « Télécharger les sourates hors-ligne » ci-dessus ou téléchargez une sourate individuellement.'
-                : `Aucune sourate trouvée pour « ${query} ».`}
+              Aucune sourate trouvée pour « {query} ».
             </p>
           </div>
         ) : (
@@ -277,29 +180,19 @@ export function MushafHome({
             {filteredSurahs.map((surah) => {
               const revPlace =
                 surah.revelation_place === 'makkah' ? 'Mecquoise' : 'Médinoise';
-              const offlineReady = isSurahOffline(surah);
-              const downloading = downloadingSurahs[surah.id];
               const isLastReadSurah = lastRead?.surahId === surah.id;
 
               return (
-                <div
+                <button
                   key={surah.id}
+                  type="button"
                   onClick={() => onSelectSurah(surah.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectSurah(surah.id);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  className={`group flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)] ${
+                  className={`group flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mushaf-gold)] ${
                     isLastReadSurah
                       ? 'border-[var(--mushaf-emerald)]/45 bg-[var(--mushaf-emerald-bg)]/60'
                       : 'border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-paper-edge)]/65'
                   }`}
                 >
-                  {/* Left: Number + Surah Names & Meta */}
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span className="w-8 h-8 rounded-lg border border-[var(--mushaf-gold)]/40 bg-[var(--mushaf-gold-soft)]/20 flex items-center justify-center text-xs font-semibold text-[var(--mushaf-gold)] tabular-nums shrink-0">
                       {surah.id}
@@ -324,49 +217,13 @@ export function MushafHome({
                     </div>
                   </div>
 
-                  {/* Right: Arabic Name + Offline Download Action */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      dir="rtl"
-                      className="font-quran text-lg sm:text-xl text-[var(--mushaf-ink)] leading-none"
-                    >
-                      {surah.name_arabic}
-                    </span>
-
-                    {offlineReady ? (
-                      <span
-                        title="Disponible hors-ligne"
-                        aria-label={`${surah.name_simple} disponible hors-ligne`}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--mushaf-emerald-bg)] text-[var(--mushaf-emerald)]"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                      </span>
-                    ) : downloading ? (
-                      <span
-                        title={`Téléchargement ${downloading.done}/${downloading.total}`}
-                        className="inline-flex items-center gap-1 px-2 h-8 rounded-lg bg-[var(--mushaf-paper-edge)] text-[11px] font-medium text-[var(--mushaf-ink)] tabular-nums"
-                      >
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--mushaf-emerald)]" />
-                        <span>
-                          {downloading.done}/{downloading.total}
-                        </span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDownloadSurah(surah);
-                        }}
-                        title={`Télécharger ${surah.name_simple} hors-ligne`}
-                        aria-label={`Télécharger ${surah.name_simple} hors-ligne`}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-emerald-bg)] hover:border-[var(--mushaf-emerald)]/40 text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-emerald)] transition-colors cursor-pointer"
-                      >
-                        <Download className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                </div>
+                  <span
+                    dir="rtl"
+                    className="font-quran text-lg sm:text-xl text-[var(--mushaf-ink)] leading-none shrink-0"
+                  >
+                    {surah.name_arabic}
+                  </span>
+                </button>
               );
             })}
           </div>

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { HifzPanel } from './components/audio/HifzPanel';
 import { QuranAudioPlayer } from './components/audio/QuranAudioPlayer';
+import { VoiceManagerModal } from './components/audio/VoiceManagerModal';
 import { MushafBook } from './components/mushaf/MushafBook';
 import { MushafHome } from './components/mushaf/MushafHome';
 import { NavigationDrawer } from './components/navigation/NavigationDrawer';
@@ -20,7 +21,7 @@ import { PWAInstallGuideModal } from './components/pwa/PWAInstallButton';
 import { ReadingSettings } from './components/settings/ReadingSettings';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { useHifzProgress } from './hooks/useHifzProgress';
-import { useOfflineMushaf } from './hooks/useOfflineMushaf';
+import { useOfflineAudio } from './hooks/useOfflineAudio';
 import { useQuran } from './hooks/useQuran';
 import type { QuranVerse } from './types/quran';
 import {
@@ -63,6 +64,7 @@ export default function App() {
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hifzPanelOpen, setHifzPanelOpen] = useState(false);
+  const [voiceManagerOpen, setVoiceManagerOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [exitHintVisible, setExitHintVisible] = useState(false);
@@ -84,21 +86,40 @@ export default function App() {
     setQuickPageInput(String(currentPage));
   }, [currentPage]);
 
+  const applyNativeImmersive = useCallback((enabled: boolean) => {
+    const win = window as unknown as {
+      AndroidBridge?: { setImmersiveMode?: (enable: boolean) => void };
+    };
+    win.AndroidBridge?.setImmersiveMode?.(enabled);
+  }, []);
+
   useEffect(() => {
     const onFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
+        applyNativeImmersive(false);
+      } else {
+        setIsFullscreen(true);
+      }
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, []);
+  }, [applyNativeImmersive]);
 
   const handleToggleFullscreen = useCallback(() => {
-    if (!document.fullscreenElement) {
-      void document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      void document.exitFullscreen?.().catch(() => {});
-    }
-  }, []);
+    setIsFullscreen((prev) => {
+      const next = !prev;
+      applyNativeImmersive(next);
+      if (next) {
+        if (!document.fullscreenElement) {
+          void document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      } else if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+      }
+      return next;
+    });
+  }, [applyNativeImmersive]);
 
   const handleAudioVersePageRequest = useCallback(
     (targetPage: number) => {
@@ -113,20 +134,7 @@ export default function App() {
   );
 
   const hifzProgress = useHifzProgress(surahs);
-  const offlineMushaf = useOfflineMushaf();
-
-  useEffect(() => {
-    if (hifzPanelOpen || settingsOpen || !isBookOpen) {
-      hifzProgress.refreshOfflinePagesCount();
-      void offlineMushaf.refreshCachedPages();
-    }
-  }, [
-    hifzPanelOpen,
-    settingsOpen,
-    isBookOpen,
-    hifzProgress.refreshOfflinePagesCount,
-    offlineMushaf.refreshCachedPages,
-  ]);
+  const offlineAudio = useOfflineAudio();
 
   const audio = useAudioPlayer({
     onVersePageRequest: handleAudioVersePageRequest,
@@ -160,8 +168,7 @@ export default function App() {
     pageHistoryRef.current = [];
     setIsBookOpen(false);
     setJustOpened(false);
-    void offlineMushaf.refreshCachedPages();
-  }, [offlineMushaf.refreshCachedPages]);
+  }, []);
 
   const prevIsBookOpenRef = useRef(isBookOpen);
 
@@ -200,6 +207,10 @@ export default function App() {
     };
 
     win.__handleAppBackButton = () => {
+      if (voiceManagerOpen) {
+        setVoiceManagerOpen(false);
+        return true;
+      }
       if (installGuideOpen) {
         setInstallGuideOpen(false);
         return true;
@@ -223,8 +234,12 @@ export default function App() {
         return true;
       }
 
-      if (document.fullscreenElement) {
-        void document.exitFullscreen?.().catch(() => {});
+      if (isFullscreen || document.fullscreenElement) {
+        setIsFullscreen(false);
+        applyNativeImmersive(false);
+        if (document.fullscreenElement) {
+          void document.exitFullscreen?.().catch(() => {});
+        }
         return true;
       }
 
@@ -262,12 +277,15 @@ export default function App() {
       }
     };
   }, [
+    voiceManagerOpen,
     installGuideOpen,
     settingsOpen,
     hifzPanelOpen,
     navDrawerOpen,
+    isFullscreen,
     isBookOpen,
     currentPage,
+    applyNativeImmersive,
     goToPage,
     handleCloseToHome,
   ]);
@@ -334,10 +352,15 @@ export default function App() {
 
   const isNight = settings.theme === 'night';
 
+  const activeReciterOfflineCount = audio.activeReciter
+    ? offlineAudio.downloadedMap[audio.activeReciter.id]?.length ?? 0
+    : 0;
+
   return (
     <div className="app-shell">
-      {/* A. HEADER — Barre supérieure compacte à 3 zones */}
-      <header className="app-header">
+      {/* A. HEADER — Masqué en mode plein écran pour une lecture totalement libre */}
+      {!isFullscreen && (
+        <header className="app-header">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-12 flex items-center justify-between gap-4">
           {/* Gauche : Logo AL-QURAN + nom secondaire */}
           <button
@@ -428,9 +451,9 @@ export default function App() {
             <button
               type="button"
               onClick={handleToggleFullscreen}
-              title={isFullscreen ? 'Quitter le plein écran' : 'Plein écran'}
-              aria-label={isFullscreen ? 'Quitter le plein écran' : 'Plein écran'}
-              className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer"
+              title={isFullscreen ? 'Quitter le plein écran' : 'Mode plein écran'}
+              aria-label={isFullscreen ? 'Quitter le plein écran' : 'Mode plein écran'}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-md text-[var(--mushaf-ink-muted)] hover:text-[var(--mushaf-ink)] hover:bg-[var(--mushaf-paper-edge)] transition-colors cursor-pointer"
             >
               {isFullscreen ? (
                 <Minimize2 className="w-4 h-4" />
@@ -464,7 +487,21 @@ export default function App() {
             </button>
           </div>
         </div>
-      </header>
+        </header>
+      )}
+
+      {isFullscreen && (
+        <button
+          type="button"
+          onClick={handleToggleFullscreen}
+          title="Quitter le mode plein écran"
+          aria-label="Quitter le mode plein écran"
+          className="fixed top-2.5 right-2.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)]/90 backdrop-blur-sm text-xs font-medium text-[var(--mushaf-ink)] shadow-md hover:bg-[var(--mushaf-paper)] cursor-pointer"
+        >
+          <Minimize2 className="w-3.5 h-3.5 text-[var(--mushaf-emerald)]" />
+          <span className="hidden sm:inline">Quitter plein écran</span>
+        </button>
+      )}
 
       {/* B. MUSHAF VIEWER — Zone centrale prioritaire, centrée et strictement bornée */}
       <main className="mushaf-viewport">
@@ -474,21 +511,11 @@ export default function App() {
             surahsLoading={surahsLoading}
             surahsById={surahsById}
             lastRead={lastRead}
-            cachedPagesCount={offlineMushaf.cachedPagesCount}
-            isAllOffline={offlineMushaf.isAllOffline}
-            isDownloadingAll={offlineMushaf.isDownloadingAll}
-            downloadingSurahs={offlineMushaf.downloadingSurahs}
-            offlineStatusMessage={offlineMushaf.offlineStatusMessage}
-            isSurahOffline={offlineMushaf.isSurahOffline}
+            activeReciterName={audio.activeReciter?.name}
+            activeReciterOfflineCount={activeReciterOfflineCount}
             onSelectSurah={handleOpenSurah}
             onOpenMushaf={handleOpenBookAt}
-            onDownloadAll={() => {
-              void offlineMushaf.downloadAllSurahs();
-            }}
-            onCancelDownloadAll={offlineMushaf.cancelBulkDownload}
-            onDownloadSurah={(surah) => {
-              void offlineMushaf.downloadSingleSurah(surah);
-            }}
+            onOpenVoiceManager={() => setVoiceManagerOpen(true)}
           />
         ) : (
           <MushafBook
@@ -593,6 +620,7 @@ export default function App() {
             onRepeatSpecificVerse={audio.repeatSpecificVerse}
             onStartHifz={() => audio.startHifzSession()}
             onOpenHifzPanel={() => setHifzPanelOpen(true)}
+            onOpenVoiceManager={() => setVoiceManagerOpen(true)}
             onToggleContinuousPlay={() => audio.setContinuousPlay((prev) => !prev)}
             hifzVersesMap={hifzProgress.versesMap}
             onSetVerseHifzStatus={hifzProgress.setVerseStatus}
@@ -619,7 +647,6 @@ export default function App() {
         globalSummary={hifzProgress.globalSummary}
         surahSummaries={hifzProgress.surahSummaries}
         reviewVerses={hifzProgress.reviewVerses}
-        offlinePagesCount={hifzProgress.offlinePagesCount}
         getTargetProgress={hifzProgress.getTargetProgress}
         onUpdateConfig={audio.updateHifzConfig}
         onSelectReciter={audio.selectReciter}
@@ -645,7 +672,7 @@ export default function App() {
         onRemoveGoalTarget={hifzProgress.removeGoalTarget}
         onSelectTarget={hifzProgress.setActiveTarget}
         onOpenVerseInMushaf={handleNavigateToVerse}
-        onCacheSurahOffline={hifzProgress.cacheSurahForOffline}
+        onOpenVoiceManager={() => setVoiceManagerOpen(true)}
       />
 
       {/* Drawers (Index complet & Paramètres de lecture) */}
@@ -708,20 +735,35 @@ export default function App() {
         isFullscreen={isFullscreen}
         onToggleFullscreen={handleToggleFullscreen}
         onUpdateSettings={updateSettings}
-        offlinePagesCount={offlineMushaf.cachedPagesCount}
-        isDownloadingOffline={offlineMushaf.isDownloadingAll}
-        offlineMessage={offlineMushaf.offlineStatusMessage}
-        onStartOfflineDownload={() => {
-          void offlineMushaf.downloadAllSurahs();
-        }}
-        onCancelOfflineDownload={offlineMushaf.cancelBulkDownload}
+        activeReciterName={audio.activeReciter?.name}
+        activeReciterOfflineCount={activeReciterOfflineCount}
+        onOpenVoiceManager={() => setVoiceManagerOpen(true)}
         onOpenInstallGuide={() => setInstallGuideOpen(true)}
+      />
+
+      <VoiceManagerModal
+        isOpen={voiceManagerOpen}
+        onClose={() => setVoiceManagerOpen(false)}
+        surahs={surahs}
+        reciters={audio.reciters}
+        activeReciter={audio.activeReciter}
+        downloadedMap={offlineAudio.downloadedMap}
+        downloadingState={offlineAudio.downloadingState}
+        downloadingSingleKey={offlineAudio.downloadingSingleKey}
+        statusMessage={offlineAudio.statusMessage}
+        onSelectReciter={audio.selectReciter}
+        onAddCustomReciter={audio.addCustomReciter}
+        onRemoveCustomReciter={audio.removeCustomReciter}
+        onDownloadSurah={offlineAudio.downloadSurah}
+        onDownloadFullVoice={offlineAudio.downloadFullVoice}
+        onCancelDownload={offlineAudio.cancelDownload}
+        onDeleteVoiceOffline={offlineAudio.deleteVoiceOffline}
       />
 
       <PWAInstallGuideModal
         isOpen={installGuideOpen}
         onClose={() => setInstallGuideOpen(false)}
-        onOpenOfflineSettings={() => setSettingsOpen(true)}
+        onOpenOfflineSettings={() => setVoiceManagerOpen(true)}
       />
 
       <OfflineIndicator />

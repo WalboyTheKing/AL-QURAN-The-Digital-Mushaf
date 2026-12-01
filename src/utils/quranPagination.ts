@@ -1,4 +1,5 @@
 export const TOTAL_MUSHAF_PAGES = 604;
+export const TOTAL_SURAHS = 114;
 
 export function clampPage(page: number): number {
   if (!Number.isFinite(page)) return 1;

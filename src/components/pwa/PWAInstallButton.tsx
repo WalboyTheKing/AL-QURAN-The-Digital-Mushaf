@@ -275,7 +275,7 @@ export function PWAInstallGuideModal({
           {/* Offline reminder */}
           <div className="p-3 rounded-lg bg-[var(--mushaf-paper-edge)] flex items-center justify-between gap-3">
             <p className="text-[11px] text-[var(--mushaf-ink-muted)] leading-snug">
-              Pour lire les 604 pages sans Internet, pensez à précharger le Mushaf dans les paramètres hors-ligne.
+              Les 604 pages et 4 sourates de Mishary sont incluses hors-ligne dès l’installation. Vous pouvez télécharger d’autres voix dans l’onglet Voix & Audio.
             </p>
             {onOpenOfflineSettings && (
               <button
@@ -286,7 +286,7 @@ export function PWAInstallGuideModal({
                 }}
                 className="px-2.5 py-1.5 rounded-md border border-[var(--mushaf-border)] bg-[var(--mushaf-paper)] hover:bg-[var(--mushaf-emerald-bg)] text-[11px] font-medium text-[var(--mushaf-ink)] shrink-0 cursor-pointer"
               >
-                Mode hors-ligne
+                Voix & Audio
               </button>
             )}
           </div>

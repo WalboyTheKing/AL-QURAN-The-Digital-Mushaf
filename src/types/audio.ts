@@ -1,15 +1,19 @@
 export type ReciterSyncPrecision = 'word' | 'verse';
 export type ReciterProvider = 'qurancom' | 'islamicnetwork';
+export type ReciterPlaybackMode = 'chapter_segments' | 'per_verse' | 'full_surah';
 
 export interface ReciterInfo {
   id: string;
   numericId?: number;
   editionIdentifier?: string;
   provider: ReciterProvider;
+  playbackMode?: ReciterPlaybackMode;
   name: string;
+  arabicName?: string;
   style?: string | null;
   syncPrecision: ReciterSyncPrecision;
   available: boolean;
+  isCustom?: boolean;
 }
 
 export type WordSegment = [number, number, number];

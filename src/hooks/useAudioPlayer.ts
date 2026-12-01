@@ -5,7 +5,13 @@ import {
   getChapterAudio,
   getChapterVerseMeta,
   getPerVerseAudioUrl,
+  removeCustomReciter as removeStoredCustomReciter,
+  saveCustomReciter as saveStoredCustomReciter,
 } from '../services/audioService';
+import {
+  resolveOfflineOrRemoteAudioUrl,
+  resolveOfflineOrRemoteVerseAudioUrl,
+} from '../services/offlineAudioStorage';
 import { findVerseTimestampByKey, getAdjacentVerseKey } from '../services/synchronizationService';
 import {
   type ChapterAudioData,
@@ -145,6 +151,8 @@ export function useAudioPlayer({
   const lastNotifiedVerseRef = useRef<string | null>(null);
 
   const loadRequestIdRef = useRef(0);
+  const lastObjectUrlRef = useRef<string | null>(null);
+  const loadedChapterKeyRef = useRef<string | null>(null);
   const isHandlingVerseEndRef = useRef(false);
   const pauseTimerRef = useRef<number | null>(null);
   const pendingNextStepRef = useRef<{
@@ -152,6 +160,13 @@ export function useAudioPlayer({
     verseNumber: number;
     repetition: number;
   } | null>(null);
+
+  const revokeLastObjectUrl = useCallback(() => {
+    if (lastObjectUrlRef.current) {
+      URL.revokeObjectURL(lastObjectUrlRef.current);
+      lastObjectUrlRef.current = null;
+    }
+  }, []);
 
   const clearPauseTimer = useCallback(() => {
     if (pauseTimerRef.current !== null) {
@@ -190,9 +205,10 @@ export function useAudioPlayer({
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
+      revokeLastObjectUrl();
       audioRef.current = null;
     };
-  }, [clearPauseTimer]);
+  }, [clearPauseTimer, revokeLastObjectUrl]);
 
   // Load reciters list and match saved reciter if any
   useEffect(() => {
@@ -277,9 +293,21 @@ export function useAudioPlayer({
         );
         const targetVerseKey = `${surahId}:${clampedVerse}`;
 
-        if (reciter.provider === 'qurancom') {
-          const ts = findVerseTimestampByKey(audioData, targetVerseKey);
+        const playbackMode =
+          reciter.playbackMode ??
+          (reciter.provider === 'qurancom' ? 'chapter_segments' : 'per_verse');
+
+        if (playbackMode === 'chapter_segments' || playbackMode === 'full_surah') {
+          const ts =
+            playbackMode === 'chapter_segments'
+              ? findVerseTimestampByKey(audioData, targetVerseKey)
+              : null;
           const startSec = ts ? ts.timestamp_from / 1000 : 0;
+          const logicalKey = `${reciter.id}:${surahId}`;
+
+          if (playbackMode === 'full_surah') {
+            setPerVerseActiveKey(null);
+          }
 
           const applySeekAndPlay = () => {
             if (reqId !== loadRequestIdRef.current) return;
@@ -297,8 +325,22 @@ export function useAudioPlayer({
             }
           };
 
-          if (audio.src !== audioData.audioUrl) {
-            audio.src = audioData.audioUrl;
+          if (loadedChapterKeyRef.current !== logicalKey || !audio.src) {
+            const resolved = await resolveOfflineOrRemoteAudioUrl(
+              reciter.id,
+              surahId,
+              audioData.audioUrl,
+            );
+            if (reqId !== loadRequestIdRef.current) {
+              if (resolved.isObjectUrl) URL.revokeObjectURL(resolved.url);
+              return;
+            }
+            revokeLastObjectUrl();
+            if (resolved.isObjectUrl) {
+              lastObjectUrlRef.current = resolved.url;
+            }
+            loadedChapterKeyRef.current = logicalKey;
+            audio.src = resolved.url;
             audio.load();
             const onLoaded = () => {
               audio.removeEventListener('loadedmetadata', onLoaded);
@@ -321,8 +363,22 @@ export function useAudioPlayer({
             throw new Error('Verset audio introuvable.');
           }
           setPerVerseActiveKey(verseMeta.verse_key);
-          const url = getPerVerseAudioUrl(reciter.editionIdentifier, verseMeta.id);
-          audio.src = url;
+          const remoteUrl = getPerVerseAudioUrl(reciter.editionIdentifier, verseMeta.id);
+          const resolved = await resolveOfflineOrRemoteVerseAudioUrl(
+            reciter.editionIdentifier,
+            verseMeta.id,
+            remoteUrl,
+          );
+          if (reqId !== loadRequestIdRef.current) {
+            if (resolved.isObjectUrl) URL.revokeObjectURL(resolved.url);
+            return;
+          }
+          revokeLastObjectUrl();
+          if (resolved.isObjectUrl) {
+            lastObjectUrlRef.current = resolved.url;
+          }
+          loadedChapterKeyRef.current = null;
+          audio.src = resolved.url;
           audio.load();
           audio.playbackRate = playbackRateRef.current;
           isHandlingVerseEndRef.current = false;
@@ -352,7 +408,7 @@ export function useAudioPlayer({
         setIsBuffering(false);
       }
     },
-    [clearPauseTimer],
+    [clearPauseTimer, revokeLastObjectUrl],
   );
 
   // Execute transition to a specific verse & repetition (used both immediately and after pause timer)
@@ -379,7 +435,7 @@ export function useAudioPlayer({
         reciter.provider === 'qurancom' &&
         activeSurahIdRef.current === surahId &&
         chapterAudioRef.current &&
-        audio.src === chapterAudioRef.current.audioUrl &&
+        loadedChapterKeyRef.current === `${reciter.id}:${surahId}` &&
         audio.readyState >= 1
       ) {
         const ts = findVerseTimestampByKey(
@@ -676,7 +732,10 @@ export function useAudioPlayer({
         return;
       }
 
-      if (reciter?.provider === 'islamicnetwork') {
+      if (
+        reciter?.provider === 'islamicnetwork' &&
+        reciter.playbackMode !== 'full_surah'
+      ) {
         const currentKey = syncVerseKeyRef.current ?? `${surahId}:1`;
         const { verseNumber } = parseVerseKey(currentKey);
         const metaList = chapterMetaRef.current;
@@ -1260,6 +1319,12 @@ export function useAudioPlayer({
         } else if (!targetKey && direction === 'prev' && surahId > 1) {
           void loadAndPlay(reciter, surahId - 1, 1, true);
         }
+      } else if (reciter.playbackMode === 'full_surah') {
+        if (direction === 'next' && surahId < 114) {
+          void loadAndPlay(reciter, surahId + 1, 1, true);
+        } else if (direction === 'prev' && surahId > 1) {
+          void loadAndPlay(reciter, surahId - 1, 1, true);
+        }
       } else {
         const currentKey = syncVerseKeyRef.current ?? `${surahId}:1`;
         const { verseNumber } = parseVerseKey(currentKey);
@@ -1341,6 +1406,41 @@ export function useAudioPlayer({
     }
   }, []);
 
+  const addCustomReciter = useCallback(
+    (reciter: ReciterInfo, autoSelect = true) => {
+      const normalized: ReciterInfo = { ...reciter, isCustom: true, available: true };
+      saveStoredCustomReciter(normalized);
+      setReciters((prev) => {
+        if (prev.some((r) => r.id === normalized.id)) return prev;
+        return [...prev, normalized];
+      });
+      if (autoSelect) {
+        setActiveReciter(normalized);
+        setHifzConfig((prev) => ({ ...prev, reciterId: normalized.id }));
+        const wasPlaying = isPlaying || Boolean(audioRef.current?.src);
+        if (wasPlaying) {
+          void loadAndPlay(normalized, activeSurahIdRef.current, 1, isPlaying);
+        }
+      }
+    },
+    [isPlaying, loadAndPlay],
+  );
+
+  const removeCustomReciter = useCallback((reciterId: string) => {
+    removeStoredCustomReciter(reciterId);
+    setReciters((prev) => {
+      const next = prev.filter((r) => r.id !== reciterId);
+      if (activeReciterRef.current?.id === reciterId) {
+        const fallback = next.find((r) => r.id === 'qdc:7') ?? next[0] ?? null;
+        setActiveReciter(fallback);
+        if (fallback) {
+          setHifzConfig((cfg) => ({ ...cfg, reciterId: fallback.id }));
+        }
+      }
+      return next;
+    });
+  }, []);
+
   return {
     reciters,
     recitersLoading,
@@ -1371,6 +1471,8 @@ export function useAudioPlayer({
     nextVerse: () => jumpVerse('next'),
     prevVerse: () => jumpVerse('prev'),
     selectReciter,
+    addCustomReciter,
+    removeCustomReciter,
     seekToTime,
     setVolume,
     toggleMute,
